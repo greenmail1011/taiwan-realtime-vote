@@ -1,0 +1,11 @@
+{
+  "port": 8000,
+  "poll_seconds": 3,
+  "mock_duration_seconds": 480,
+  "sources": [
+    {"id": "mock_cec", "type": "mock", "variant": "cec", "label": "中選會（模擬）", "official": true,  "enabled": true},
+    {"id": "mock_tv",  "type": "mock", "variant": "tv",  "label": "電視台（模擬）", "official": false, "enabled": true},
+    {"id": "mock_web", "type": "mock", "variant": "web", "label": "網路媒體（模擬）", "official": false, "enabled": true},
+    {"id": "cec",      "type": "cec",  "label": "中選會", "official": true, "enabled": false, "url": ""}
+  ]
+}

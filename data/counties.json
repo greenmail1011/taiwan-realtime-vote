@@ -1,0 +1,27 @@
+{
+  "_note": "假資料用的縣市基本資料。選舉人數、投開票所數為概估，正式版改用中選會資料。",
+  "counties": [
+    {"name": "臺北市", "electors": 2090000, "municipality": true},
+    {"name": "新北市", "electors": 3390000, "municipality": true},
+    {"name": "桃園市", "electors": 1830000, "municipality": true},
+    {"name": "臺中市", "electors": 2280000, "municipality": true},
+    {"name": "臺南市", "electors": 1560000, "municipality": true},
+    {"name": "高雄市", "electors": 2320000, "municipality": true},
+    {"name": "基隆市", "electors": 310000},
+    {"name": "新竹市", "electors": 360000},
+    {"name": "嘉義市", "electors": 220000},
+    {"name": "新竹縣", "electors": 450000},
+    {"name": "苗栗縣", "electors": 450000},
+    {"name": "彰化縣", "electors": 1040000},
+    {"name": "南投縣", "electors": 410000},
+    {"name": "雲林縣", "electors": 570000},
+    {"name": "嘉義縣", "electors": 430000},
+    {"name": "屏東縣", "electors": 680000},
+    {"name": "宜蘭縣", "electors": 380000},
+    {"name": "花蓮縣", "electors": 270000},
+    {"name": "臺東縣", "electors": 180000},
+    {"name": "澎湖縣", "electors": 90000},
+    {"name": "金門縣", "electors": 130000},
+    {"name": "連江縣", "electors": 12000}
+  ]
+}

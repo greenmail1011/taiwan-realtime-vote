@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣最即時開票系統</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="title">
+    <h1>台灣最即時開票系統</h1>
+    <span id="mockBadge" class="badge mock" hidden>假資料模擬</span>
+  </div>
+  <div class="meta">
+    <div><span class="k">開票時間</span> <b id="clock">—</b></div>
+    <div><span class="k">看板更新</span> <span id="updated">—</span></div>
+  </div>
+  <div class="mode" role="radiogroup" aria-label="資料模式">
+    <button data-mode="best" class="on" role="radio" aria-checked="true" title="每個縣市採用進度最新的來源">最快（混合來源）</button>
+    <button data-mode="official" role="radio" aria-checked="false" title="只顯示中選會資料">只看官方</button>
+  </div>
+</header>
+
+<section class="national">
+  <div class="np-label">全國投開票所完成 <b id="natPct">0%</b> <span id="natCount" class="muted"></span></div>
+  <div class="np-bar"><div id="natBar"></div></div>
+  <div id="tally" class="tally"></div>
+</section>
+
+<main class="layout">
+  <section class="mapwrap">
+    <svg id="map" role="img" aria-label="台灣各縣市開票地圖"></svg>
+    <div class="legend" id="legend"></div>
+    <div class="tooltip" id="tip" hidden></div>
+  </section>
+
+  <section class="side">
+    <div id="detail" class="card detail"></div>
+    <div id="referendum" class="card"></div>
+    <h2 class="sh">六都</h2>
+    <div id="six" class="list"></div>
+    <h2 class="sh">縣市</h2>
+    <div id="others" class="list"></div>
+  </section>
+</main>
+
+<footer>
+  <div id="sources" class="sources"></div>
+  <p class="disclaimer">本看板為非官方整理，「最快」模式會混用媒體數字，可能與最終結果不同。當選只採中選會標註，正式結果以中央選舉委員會公告為準。</p>
+</footer>
+
+<script src="vendor/d3.min.js"></script>
+<script src="vendor/topojson-client.min.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
