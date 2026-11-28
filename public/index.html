@@ -4,13 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>台灣最即時開票系統</title>
-<link rel="stylesheet" href="style.css?v=11281310">
+<link rel="stylesheet" href="style.css?v=11281311">
 </head>
 <body>
 <header class="top">
   <div class="title">
     <h1>台灣最即時開票系統</h1>
     <span id="mockBadge" class="badge mock" hidden>假資料模擬</span>
+  </div>
+  <div class="countdown" id="countdown" aria-live="off">
+    <span class="cd-label" id="cdLabel">距離開票</span><span class="cd-time" id="cdTime">--:--:--</span>
   </div>
   <div class="meta">
     <div><span class="k">開票時間</span> <b id="clock">—</b></div>
@@ -25,7 +28,7 @@
 
 <div id="mockBanner" class="mockbanner" role="alert" hidden>
   <b>⚠ 目前顯示的是模擬資料，不是真實開票結果</b>
-  <span>正式資料將於今天（11/28）下午 16:00 開票後開始更新</span>
+  <span>正式資料將於今天（11/28）下午 16:00 開票後開始更新・倒數 <em id="cdBanner">--:--:--</em></span>
 </div>
 <div id="liveBanner" class="livebanner" role="status" hidden>
   <b>● 開票中</b><span>正在等待中選會第一筆開票資料，各投開票所開完票後會陸續出現，請稍候</span>
@@ -61,9 +64,9 @@
   <p class="disclaimer">本看板為非官方整理，「最快」模式會混用媒體數字，可能與最終結果不同。當選只採中選會標註，正式結果以中央選舉委員會公告為準。</p>
 </footer>
 
-<script src="vendor/d3.min.js?v=11281310"></script>
-<script src="vendor/topojson-client.min.js?v=11281310"></script>
-<script src="config.js?v=11281310"></script>
-<script src="app.js?v=11281310"></script>
+<script src="vendor/d3.min.js?v=11281311"></script>
+<script src="vendor/topojson-client.min.js?v=11281311"></script>
+<script src="config.js?v=11281311"></script>
+<script src="app.js?v=11281311"></script>
 </body>
 </html>

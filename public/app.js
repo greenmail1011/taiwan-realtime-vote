@@ -395,6 +395,21 @@
     es.onerror = () => { if (++fails > 3) { es.close(); poll(FB_URL); } };   // 推播不行就改輪詢
   }
 
+  // ---------- 開票倒數計時 ----------
+  const OPEN_AT = Date.parse((window.VOTE_CONFIG || {}).openAt || "2026-11-28T16:00:00+08:00");
+  const two = (n) => String(n).padStart(2, "0");
+  const hms = (ms) => { const t = Math.floor(Math.abs(ms) / 1000); return `${two(Math.floor(t / 3600))}:${two(Math.floor(t / 60) % 60)}:${two(t % 60)}`; };
+  function tickCountdown() {
+    const d = OPEN_AT - Date.now();
+    const box = document.getElementById("countdown");
+    document.getElementById("cdLabel").textContent = d > 0 ? "距離開票" : "已開票";
+    document.getElementById("cdTime").textContent = hms(d);
+    box.classList.toggle("soon", d > 0 && d < 10 * 60 * 1000);
+    box.classList.toggle("open", d <= 0);
+    const b = document.getElementById("cdBanner"); if (b) b.textContent = d > 0 ? hms(d) : "已開票";
+  }
+  tickCountdown(); setInterval(tickCountdown, 1000);
+
   // 資料太久沒更新就警告
   setInterval(() => {
     if (!data) return;

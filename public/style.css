@@ -148,3 +148,14 @@ footer { padding: 6px 20px 20px; font-size: 12px; color: var(--ink2); }
 .livebanner b { font-size: 24px; color: #5dff9e; animation: blink 1.2s infinite; }
 .livebanner span { font-size: 18px; }
 .livebanner[hidden] { display: none; }
+
+/* 開票倒數 */
+.countdown { display: flex; align-items: baseline; gap: 8px; padding: 4px 14px; border: 1px solid #3a4560; border-radius: 8px; background: #1a2232; }
+.countdown .cd-label { font-size: 13px; color: #9aa3b5; }
+.countdown .cd-time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffd23f; }
+.countdown.soon { border-color: #e0303f; animation: soonpulse 1s infinite; }
+.countdown.soon .cd-time { color: #ff6b6b; }
+.countdown.open { border-color: #2ecc71; }
+.countdown.open .cd-time { color: #5dff9e; }
+@keyframes soonpulse { 50% { box-shadow: 0 0 0 4px rgba(224,48,63,.35); } }
+.mockbanner em { font-style: normal; font-variant-numeric: tabular-nums; color: #fff; font-weight: 800; }

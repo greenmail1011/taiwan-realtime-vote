@@ -3,4 +3,5 @@
 window.VOTE_CONFIG = {
   firebaseDbUrl: "https://taiwan-realtime-vote-default-rtdb.asia-southeast1.firebasedatabase.app",
   path: "vote2026/latest",
+  openAt: "2026-11-28T16:00:00+08:00",   // 開票時間（倒數計時用）
 };
