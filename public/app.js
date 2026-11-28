@@ -262,6 +262,8 @@
 
   function renderHeader() {
     document.getElementById("mockBadge").hidden = !data.mock;
+    document.getElementById("mockBanner").hidden = !data.mock;
+    document.getElementById("mockMark").hidden = !data.mock;
     document.getElementById("clock").textContent = data.mock ? hm(data.sim_clock) + "（模擬）" : hm(data.generated_at);
     document.getElementById("updated").textContent = data.generated_at.slice(11, 19);
     const n = data.national[mode];
