@@ -229,7 +229,7 @@ def main():
     if pub.enabled:
         print(f"上傳 Firebase：{pub.url}/{pub.path}（每 {pub.every:g} 秒，有變動才送）")
     else:
-        print("未設定 secrets.json，只在本機顯示，不上傳雲端")
+        print("未上傳雲端：請在 secrets.json 填入 firebase_secret（Firebase 專案設定 → 服務帳戶 → 資料庫密鑰）")
     port = args.port or cfg.get("port", 8000)
     srv = ThreadingHTTPServer(("0.0.0.0", port), make_handler(hub))
     print(f"開票看板：http://localhost:{port}   （Ctrl+C 結束）")
