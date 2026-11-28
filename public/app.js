@@ -46,88 +46,88 @@
   const sw = (p) => `<span class="sw" style="background:${party(p).c}"></span>`;
   const hm = (iso) => (iso ? iso.slice(11, 16) : "—");
 
-  // ---------- 立體地圖 ----------
-  // 顏色＝領先政黨；高度＝開票進度（開越多越高）；斜線＝非官方數字
-  const MAX_H = 22;           // 開完時的厚度（像素）
+  // ---------- 地圖（平面＋輪播鏡頭） ----------
+  // 顏色＝領先政黨（越飽滿＝開越多）；輪播時鏡頭移到該縣市、其他縣市變暗、外框發光
   const svg = d3.select("#map");
   const defs = svg.append("defs");
   defs.append("pattern").attr("id", "hatch").attr("width", 6).attr("height", 6)
     .attr("patternUnits", "userSpaceOnUse").attr("patternTransform", "rotate(45)")
     .append("rect").attr("width", 1.8).attr("height", 6).attr("fill", "rgba(20,26,38,.45)");
-  const shadow = defs.append("filter").attr("id", "drop").attr("x", "-20%").attr("y", "-20%").attr("width", "140%").attr("height", "160%");
-  shadow.append("feDropShadow").attr("dx", 0).attr("dy", 6).attr("stdDeviation", 6).attr("flood-color", "#000").attr("flood-opacity", 0.45);
-  const gBase = svg.append("g");
-  const gMap = svg.append("g").attr("filter", "url(#drop)");
-  const gLbl = svg.append("g");
-  let features = [], pathGen;
+  const glow = defs.append("filter").attr("id", "glow").attr("x", "-30%").attr("y", "-30%").attr("width", "160%").attr("height", "160%");
+  glow.append("feGaussianBlur").attr("stdDeviation", 4).attr("result", "b");
+  const gm = glow.append("feMerge"); gm.append("feMergeNode").attr("in", "b"); gm.append("feMergeNode").attr("in", "SourceGraphic");
+  const gCam = svg.append("g").attr("class", "cam");      // 鏡頭（縮放／平移）
+  const gBase = gCam.append("g"), gMap = gCam.append("g"), gSel = gCam.append("g"), gLbl = gCam.append("g");
+  let features = [], pathGen, W = 0, H = 0, camK = 1, camFor = null;
   const tip = document.getElementById("tip");
-
-  const heightFor = (r) => (!r || !r.stations_counted ? 1.5 : 3 + (MAX_H - 3) * prog(r));
 
   d3.json("vendor/counties-mercator-10t.json").then((topo) => {
     features = topojson.feature(topo, topo.objects.counties).features;
     features.forEach((f) => (f.properties.name = norm(f.properties.COUNTYNAME)));
     const comp = topo.objects.compBorders ? topojson.feature(topo, topo.objects.compBorders) : null;
     const draw = () => {
-      const { width, height } = svg.node().getBoundingClientRect();
+      ({ width: W, height: H } = svg.node().getBoundingClientRect());
       const fc = { type: "FeatureCollection", features };
-      // 傾斜後下緣會被放大，所以下方多留空間；左右置中
-      const proj = d3.geoIdentity().fitExtent([[width * 0.08, MAX_H + 30 + height * 0.04], [width * 0.92, height * 0.84]], fc);
+      const proj = d3.geoIdentity().fitExtent([[W * 0.06, H * 0.04], [W * 0.94, H * 0.96]], fc);
       pathGen = d3.geoPath(proj);
-      defs.selectAll("path.shape").remove();
-      features.forEach((f, i) => {
-        f.properties.id = "cty" + i;
-        f.properties.cy = pathGen.centroid(f)[1];
-        defs.append("path").attr("class", "shape").attr("id", f.properties.id).attr("d", pathGen(f));
-      });
-      gBase.selectAll("*").remove(); gMap.selectAll("*").remove(); gLbl.selectAll("*").remove();
+      gBase.selectAll("*").remove(); gMap.selectAll("*").remove(); gSel.selectAll("*").remove(); gLbl.selectAll("*").remove();
       if (comp) gBase.append("path").attr("class", "comp").attr("d", pathGen(comp));
-      // 北邊先畫、南邊後畫，前面的縣市才會蓋住後面的側面
-      const order = [...features].sort((a, b) => a.properties.cy - b.properties.cy);
-      const g = gMap.selectAll("g.cty").data(order, (d) => d.properties.name).join("g").attr("class", "cty");
-      g.append("g").attr("class", "sides");
-      g.append("use").attr("class", "top").attr("href", (d) => "#" + d.properties.id)
+      const g = gMap.selectAll("g.cty").data(features, (d) => d.properties.name).join("g").attr("class", "cty");
+      g.append("path").attr("class", "top").attr("d", pathGen)
         .on("mousemove", (ev, d) => showTip(ev, d.properties.name))
         .on("mouseleave", () => (tip.hidden = true))
         .on("click", (ev, d) => select(d.properties.name));
-      g.append("use").attr("class", "hatch").attr("href", (d) => "#" + d.properties.id)
-        .attr("fill", "url(#hatch)").attr("pointer-events", "none");
+      g.append("path").attr("class", "hatch").attr("d", pathGen).attr("fill", "url(#hatch)").attr("pointer-events", "none");
+      gSel.append("path").attr("class", "selring").attr("filter", "url(#glow)").attr("pointer-events", "none");
       gLbl.selectAll("text.lbl").data(features).join("text").attr("class", "lbl").attr("dy", "0.35em")
-        .text((d) => short(d.properties.name));
-      gLbl.selectAll("text.star").data(features).join("text").attr("class", "star").attr("dy", "0.35em");
+        .attr("transform", (d) => at(d)).text((d) => short(d.properties.name));
+      gLbl.selectAll("text.star").data(features).join("text").attr("class", "star").attr("dy", "0.35em")
+        .attr("transform", (d) => at(d, -14));
+      camFor = null;
       paintMap();
     };
     draw();
     window.addEventListener("resize", () => { clearTimeout(draw._t); draw._t = setTimeout(draw, 150); });
   });
 
+  // 鏡頭移到選取的縣市（小縣市放大多一點，最多 2.4 倍）；關掉輪播時回到全台
+  function moveCamera() {
+    const target = autoplay || Date.now() < pauseUntil ? selected : null;
+    if (camFor === target) return;
+    camFor = target;
+    let k = 1, tx = 0, ty = 0;
+    const f = target && features.find((x) => x.properties.name === target);
+    if (f) {
+      const [[x0, y0], [x1, y1]] = pathGen.bounds(f);
+      k = Math.max(1.15, Math.min(2.4, 0.42 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      tx = W * 0.5 - k * cx; ty = H * 0.5 - k * cy;
+    }
+    camK = k;
+    gCam.transition().duration(1100).ease(d3.easeCubicInOut).attr("transform", `translate(${tx},${ty}) scale(${k})`);
+    gLbl.selectAll("text").transition().duration(1100).style("font-size", (d, i, n) => (n[i].classList.contains("star") ? 14 : 12) / k + "px")
+      .style("stroke-width", 3 / k + "px");
+  }
+
   function paintMap() {
     if (!features.length || !pathGen) return;
     gMap.selectAll("g.cty").each(function (d) {
-      const name = d.properties.name, r = rec(name);
-      const h = heightFor(r) + (name === selected ? 10 : 0), top = fillFor(r);
-      const side = d3.color(top).darker(top.toLowerCase() === "#ffffff" ? 0.9 : 1.1).formatHex();
-      const g = d3.select(this);
-      // 側面：同一個形狀往下疊幾層，做出厚度
-      const layers = d3.range(0, Math.ceil(h), 1);
-      g.select("g.sides").selectAll("use").data(layers).join("use")
-        .attr("href", "#" + d.properties.id).attr("transform", (k) => `translate(0,${-k})`)
-        .attr("fill", side).attr("stroke", side).attr("stroke-width", 0.6);
-      g.select("use.top").attr("transform", `translate(0,${-h})`).attr("fill", top)
-        .classed("sel", name === selected);
-      g.select("use.hatch").attr("transform", `translate(0,${-h})`)
-        .attr("opacity", r && !r.official && r.stations_counted ? 1 : 0);
+      const name = d.properties.name, r = rec(name), g = d3.select(this);
+      g.classed("dim", name !== selected && camFor === selected && !!camFor);
+      g.select("path.top").attr("fill", fillFor(r));
+      g.select("path.hatch").attr("opacity", r && !r.official && r.stations_counted ? 1 : 0);
       const k = mode + name, c = r ? r.stations_counted : 0;
       if (prevCounted[k] !== undefined && prevCounted[k] !== c) {
-        const t = g.select("use.top").node(); t.classList.remove("flash"); void t.getBBox(); t.classList.add("flash");
+        const t = g.select("path.top").node(); t.classList.remove("flash"); void t.getBBox(); t.classList.add("flash");
       }
       prevCounted[k] = c;
     });
-    const lift = (d) => heightFor(rec(d.properties.name)) + (d.properties.name === selected ? 10 : 0);
-    gLbl.selectAll("text.lbl").attr("transform", (d) => at(d, -lift(d)))
-      .classed("onwhite", (d) => fillFor(rec(d.properties.name)).toLowerCase() === "#ffffff");
-    gLbl.selectAll("text.star").attr("transform", (d) => at(d, -lift(d) - 14))
-      .text((d) => (sorted(rec(d.properties.name))[0] || {}).elected ? "★" : "");
+    const f = features.find((x) => x.properties.name === selected);
+    gSel.select("path.selring").attr("d", f ? pathGen(f) : null).style("stroke-width", "3px");
+    gLbl.selectAll("text.lbl").classed("onwhite", (d) => fillFor(rec(d.properties.name)).toLowerCase() === "#ffffff");
+    gLbl.selectAll("text.star").text((d) => (sorted(rec(d.properties.name))[0] || {}).elected ? "★" : "");
+    moveCamera();
+    gMap.selectAll("g.cty").classed("dim", (d) => !!camFor && d.properties.name !== camFor);
   }
 
   function showTip(ev, name) {
@@ -155,8 +155,8 @@
     const rows = Object.entries(PARTY).map(([n, p]) =>
       `<div class="row"><span class="sw lg" style="background:${p.c}"></span>${n}</div>`).join("");
     document.getElementById("legend").innerHTML =
-      `<div class="row muted">顏色＝領先政黨・高度＝開票進度</div>${rows}
-       <div class="row"><span class="sw lg" style="background:${EMPTY}"></span>尚未開票（平的）</div>
+      `<div class="row muted">顏色＝領先政黨・越飽滿開越多</div>${rows}
+       <div class="row"><span class="sw lg" style="background:${EMPTY}"></span>尚未開票</div>
        <div class="row"><span class="hatch"></span>斜線＝目前用非官方數字</div>
        <div class="row">★ 中選會已標註當選</div>`;
   }
@@ -311,6 +311,7 @@
   const apBtn = document.getElementById("apBtn");
   const apLabel = () => (apBtn.textContent = autoplay ? "❚❚ 暫停輪播" : "▶ 輪播");
   apBtn.addEventListener("click", () => { autoplay = !autoplay; pauseUntil = 0; apLabel(); renderAll(); });
+  setInterval(() => { if (!autoplay && data && camFor && Date.now() >= pauseUntil) paintMap(); }, 2000);   // 手動暫停 30 秒後鏡頭回全台
   apLabel();
 
   function select(name) {

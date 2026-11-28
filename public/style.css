@@ -39,19 +39,19 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
 
 .mapwrap { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
   padding: 8px; min-height: 560px; }
-.mapwrap { background: radial-gradient(ellipse at 50% 40%, #1d2738 0%, #0f1521 75%); perspective: 2200px;
-  perspective-origin: 50% 40%; overflow: hidden; }
-#map { width: 100%; height: min(calc(100vh - 230px), 1100px); min-height: 540px; display: block;
-  transform: rotateX(26deg); transform-origin: 50% 50%; }
-#map use.top { stroke: rgba(13,18,28,.55); stroke-width: .8; cursor: pointer; transition: fill .5s, transform .6s; }
-#map use.top:hover { stroke: #ffd23f; stroke-width: 2; }
-#map use.top.sel { stroke: #ffd23f; stroke-width: 2.5; }
-#map use.hatch { transition: transform .6s; }
-#map .comp { fill: none; stroke: #4a5670; stroke-width: 1; stroke-dasharray: 3 3; }
+.mapwrap { background: radial-gradient(ellipse at 50% 40%, #1d2738 0%, #0f1521 75%); overflow: hidden; }
+#map { width: 100%; height: min(calc(100vh - 230px), 1100px); min-height: 540px; display: block; }
+#map path.top { stroke: rgba(13,18,28,.7); stroke-width: .8; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .6s, opacity .6s; }
+#map path.top:hover { stroke: #ffd23f; stroke-width: 2; }
+#map g.cty { transition: opacity .8s; }
+#map g.cty.dim { opacity: .38; }
+#map .selring { fill: none; stroke: #ffd23f; vector-effect: non-scaling-stroke; animation: pulse 1.6s ease-in-out infinite; }
+@keyframes pulse { 0%,100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
+#map .comp { fill: none; stroke: #4a5670; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 #map .lbl { font-size: 12px; font-weight: 600; fill: #fff; pointer-events: none; text-anchor: middle;
-  paint-order: stroke; stroke: rgba(10,14,22,.85); stroke-width: 3px; transition: transform .6s; }
+  paint-order: stroke; stroke: rgba(10,14,22,.85); stroke-width: 3px; }
 #map .lbl.onwhite { fill: #141a26; stroke: rgba(255,255,255,.9); }
-#map .star { transition: transform .6s; font-size: 14px; fill: #ffd23f; pointer-events: none; text-anchor: middle;
+#map .star { font-size: 14px; fill: #ffd23f; pointer-events: none; text-anchor: middle;
   paint-order: stroke; stroke: #141a26; stroke-width: 2.5px; }
 #map .flash { animation: flash .9s ease-out; }
 @keyframes flash { 0% { stroke: rgba(255,255,255,.9); stroke-width: 3; } 100% { stroke: rgba(13,18,28,.55); stroke-width: .8; } }
@@ -127,4 +127,3 @@ footer { padding: 6px 20px 20px; font-size: 12px; color: var(--ink2); }
 .slidein { animation: slidein .55s cubic-bezier(.2,.8,.2,1); }
 @keyframes slidein { from { opacity: 0; transform: translateX(24px); } to { opacity: 1; transform: none; } }
 .cand .bar div { transition: width .9s cubic-bezier(.2,.8,.2,1); }
-#map g.cty { transition: transform .5s; }
