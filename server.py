@@ -61,13 +61,17 @@ class Hub:
             src = {"mock": MockSource, "cec": CecSource, "json": JsonUrlSource}[kind](s, world)
             src.poll = float(s.get("poll_seconds", cfg.get("poll_seconds", 30)))
             self.sources.append(src)
-            self.state[src.id] = {"id": src.id, "label": src.label, "official": src.official,
+            src.is_mock = kind == "mock"
+            self.state[src.id] = {"id": src.id, "label": src.label, "official": src.official, "is_mock": src.is_mock,
                                   "last_ok": None, "last_try": None, "error": None, "payload": None}
 
     # ---- 輪詢 ----
     def run_source(self, src):
         while True:
             st = self.state[src.id]
+            if getattr(src, "is_mock", False) and self.live():
+                time.sleep(5)
+                continue
             try:
                 payload = src.fetch()
                 with self.lock:
@@ -141,10 +145,18 @@ class Hub:
                     stations_counted=round(sum(r["stations_counted"] for r in recs) / n),
                     data_time=max(r.get("data_time") or "" for r in recs))
 
+    def live(self):
+        """到了 go_live_at（16:00 開票）就停用所有模擬來源。"""
+        t = self.cfg.get("go_live_at")
+        return bool(t) and datetime.now(TPE) >= datetime.fromisoformat(t)
+
     def snapshot(self):
         with self.lock:
             states = [dict(s) for s in self.state.values()]
         by_county, refs = {}, []
+        live = self.live()
+        if live:
+            states = [st for st in states if not st.get("is_mock")]
         for st in states:
             p = st["payload"]
             if not p:
@@ -177,7 +189,8 @@ class Hub:
                    "all": refs}
         return {
             "generated_at": now_iso(),
-            "mock": self.mock,
+            "mock": self.mock and not live,
+            "live": live,
             "sim_clock": self.sim_clock,
             "sources": [{k: s[k] for k in ("id", "label", "official", "last_ok", "last_try", "error")}
                         for s in states],

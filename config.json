@@ -4,6 +4,7 @@
   "mock_duration_seconds": 480,
   "publish": {"enabled": true, "path": "vote2026/latest", "every_seconds": 5},
   "switch_to_official_ratio": 0.9,
+  "go_live_at": "2026-11-28T16:00:00+08:00",
   "sources": [
     {"id": "mock_cec", "type": "mock", "variant": "cec", "label": "中選會（模擬）", "official": true,  "enabled": true},
     {"id": "mock_tv_b", "type": "mock", "variant": "tv", "lean": "中國國民黨", "lag": 0, "label": "電視台A（模擬・偏藍）", "official": false, "enabled": true},

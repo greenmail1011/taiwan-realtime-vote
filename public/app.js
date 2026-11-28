@@ -281,9 +281,11 @@
     document.getElementById("mockBadge").hidden = !data.mock;
     document.getElementById("mockBanner").hidden = !data.mock;
     document.getElementById("mockMark").hidden = !data.mock;
+    const waiting = data.live && !Object.keys(data.counties).length;
+    document.getElementById("liveBanner").hidden = !waiting;
     document.getElementById("clock").textContent = data.mock ? hm(data.sim_clock) + "（模擬）" : hm(data.generated_at);
     document.getElementById("updated").textContent = data.generated_at.slice(11, 19);
-    const n = data.national[mode];
+    const n = (data.national && data.national[mode]) || { stations_counted: 0, stations_total: 0 };
     const p = n.stations_total ? n.stations_counted / n.stations_total : 0;
     document.getElementById("natPct").textContent = pct(p);
     document.getElementById("natCount").textContent = `${fmt(n.stations_counted)} / ${fmt(n.stations_total)} 所`;
@@ -299,13 +301,13 @@
     document.getElementById("tally").innerHTML = Object.keys(PARTY).map((pn) =>
       `<span class="t">${sw(pn)}${party(pn).s} 當選 <b>${won[pn] || 0}</b>・領先 ${lead[pn] || 0}</span>`).join("") +
       (contest ? `<span class="t"><span class="sw" style="background:${CONTEST}"></span>拉鋸 ${contest}</span>` : "");
-    document.getElementById("sources").innerHTML = data.sources.map((s) =>
+    document.getElementById("sources").innerHTML = (data.sources || []).map((s) =>
       `<span class="s ${s.error ? "err" : "ok"}" title="${s.error || ""}">${s.label}：${s.error ? "錯誤" : "正常"}・最後成功 ${hm(s.last_ok)}${s.last_ok ? s.last_ok.slice(16, 19) : ""}</span>`).join("");
   }
 
   function renderAll() {
     if (!data) return;
-    if (!data.counties[selected]) selected = Object.keys(data.counties)[0] || selected;
+    if (!data.counties[selected] && Object.keys(data.counties).length) selected = Object.keys(data.counties)[0];
     renderNotice(); renderHeader(); paintMap(); renderDetail(); renderReferendum(); renderLists();
   }
 
@@ -353,6 +355,10 @@
   let lastData = Date.now();
 
   function accept(d) {
+    if (d && d.live && !d.counties) {      // 已開票、但還沒有任何真實資料
+      d.counties = {};
+      d.national = d.national || {};
+    }
     if (!d || !d.counties) {
       if (!data) document.getElementById("updated").textContent = "等待資料中（開票資料尚未開始上傳）";
       return;
