@@ -275,7 +275,10 @@
   let lastData = Date.now();
 
   function accept(d) {
-    if (!d || !d.counties) return;
+    if (!d || !d.counties) {
+      if (!data) document.getElementById("updated").textContent = "等待資料中（開票資料尚未開始上傳）";
+      return;
+    }
     data = d; lastData = Date.now(); renderAll();
   }
   function setAt(obj, path, val) {   // Firebase patch/put 子路徑
