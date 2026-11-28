@@ -71,7 +71,8 @@
     const draw = () => {
       const { width, height } = svg.node().getBoundingClientRect();
       const fc = { type: "FeatureCollection", features };
-      const proj = d3.geoIdentity().fitExtent([[20, MAX_H + 20], [width - 20, height - 20]], fc);
+      // 傾斜後下緣會被放大，所以下方多留空間；左右置中
+      const proj = d3.geoIdentity().fitExtent([[width * 0.08, MAX_H + 30 + height * 0.04], [width * 0.92, height * 0.84]], fc);
       pathGen = d3.geoPath(proj);
       defs.selectAll("path.shape").remove();
       features.forEach((f, i) => {

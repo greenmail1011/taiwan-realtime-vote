@@ -39,9 +39,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
 
 .mapwrap { position: relative; background: var(--surface); border: 1px solid var(--line); border-radius: 10px;
   padding: 8px; min-height: 560px; }
-.mapwrap { background: radial-gradient(ellipse at 50% 40%, #1d2738 0%, #0f1521 75%); perspective: 1600px; overflow: hidden; }
-#map { width: 100%; height: calc(100vh - 230px); min-height: 540px; display: block;
-  transform: rotateX(32deg) scale(1.18); transform-origin: 50% 55%; }
+.mapwrap { background: radial-gradient(ellipse at 50% 40%, #1d2738 0%, #0f1521 75%); perspective: 2200px;
+  perspective-origin: 50% 40%; overflow: hidden; }
+#map { width: 100%; height: min(calc(100vh - 230px), 1100px); min-height: 540px; display: block;
+  transform: rotateX(26deg); transform-origin: 50% 50%; }
 #map use.top { stroke: rgba(13,18,28,.55); stroke-width: .8; cursor: pointer; transition: fill .5s, transform .6s; }
 #map use.top:hover { stroke: #ffd23f; stroke-width: 2; }
 #map use.top.sel { stroke: #ffd23f; stroke-width: 2.5; }
