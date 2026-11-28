@@ -231,9 +231,23 @@ def main():
     else:
         print("未上傳雲端：請在 secrets.json 填入 firebase_secret（Firebase 專案設定 → 服務帳戶 → 資料庫密鑰）")
     port = args.port or cfg.get("port", 8000)
-    srv = ThreadingHTTPServer(("0.0.0.0", port), make_handler(hub))
-    print(f"開票看板：http://localhost:{port}   （Ctrl+C 結束）")
+    srv = None
+    for p in range(port, port + 10):          # 8000 被佔用就往後找
+        try:
+            srv = ThreadingHTTPServer(("0.0.0.0", p), make_handler(hub))
+            port = p
+            break
+        except OSError:
+            continue
     print("啟用來源：" + "、".join(s.label for s in hub.sources))
+    if srv is None:
+        print("本機預覽的連接埠都被佔用，只上傳雲端（Ctrl+C 結束）")
+        try:
+            while True:
+                time.sleep(3600)
+        except KeyboardInterrupt:
+            return
+    print(f"本機預覽：http://localhost:{port}   （Ctrl+C 結束）")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:
