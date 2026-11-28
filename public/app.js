@@ -56,9 +56,9 @@
   const glow = defs.append("filter").attr("id", "glow").attr("x", "-30%").attr("y", "-30%").attr("width", "160%").attr("height", "160%");
   glow.append("feGaussianBlur").attr("stdDeviation", 4).attr("result", "b");
   const gm = glow.append("feMerge"); gm.append("feMergeNode").attr("in", "b"); gm.append("feMergeNode").attr("in", "SourceGraphic");
-  const gCam = svg.append("g").attr("class", "cam");      // 鏡頭（縮放／平移）
+  const gCam = svg.append("g");
   const gBase = gCam.append("g"), gMap = gCam.append("g"), gSel = gCam.append("g"), gLbl = gCam.append("g");
-  let features = [], pathGen, W = 0, H = 0, camK = 1, camFor = null;
+  let features = [], pathGen, W = 0, H = 0;
   const tip = document.getElementById("tip");
 
   d3.json("vendor/counties-mercator-10t.json").then((topo) => {
@@ -83,37 +83,36 @@
         .attr("transform", (d) => at(d)).text((d) => short(d.properties.name));
       gLbl.selectAll("text.star").data(features).join("text").attr("class", "star").attr("dy", "0.35em")
         .attr("transform", (d) => at(d, -14));
-      camFor = null;
+      popFor = null;
       paintMap();
     };
     draw();
     window.addEventListener("resize", () => { clearTimeout(draw._t); draw._t = setTimeout(draw, 150); });
   });
 
-  // 鏡頭移到選取的縣市（小縣市放大多一點，最多 2.4 倍）；關掉輪播時回到全台
-  function moveCamera() {
-    const target = autoplay || Date.now() < pauseUntil ? selected : null;
-    if (camFor === target) return;
-    camFor = target;
-    let k = 1, tx = 0, ty = 0;
-    const f = target && features.find((x) => x.properties.name === target);
-    if (f) {
-      const [[x0, y0], [x1, y1]] = pathGen.bounds(f);
-      k = Math.max(1.15, Math.min(2.4, 0.42 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
-      const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
-      tx = W * 0.5 - k * cx; ty = H * 0.5 - k * cy;
+  // 輪播：整張地圖不動，選到的縣市「浮起放大」並發光，其他縣市變暗
+  let popFor = null;
+  function popCounty() {
+    const f = features.find((x) => x.properties.name === selected);
+    const ring = gSel.select("path.selring");
+    if (!f) { ring.attr("d", null); return; }
+    const [[x0, y0], [x1, y1]] = pathGen.bounds(f);
+    const [cx, cy] = pathGen.centroid(f);
+    const k = Math.max(1.12, Math.min(2.2, 0.13 / Math.max((x1 - x0) / W, (y1 - y0) / H)));
+    ring.attr("fill", fillFor(rec(selected)));
+    if (popFor !== selected) {
+      popFor = selected;
+      ring.interrupt().attr("d", pathGen(f)).attr("transform", `translate(${cx},${cy}) scale(1) translate(${-cx},${-cy})`)
+        .transition().duration(700).ease(d3.easeBackOut.overshoot(1.6))
+        .attr("transform", `translate(${cx},${cy}) scale(${k}) translate(${-cx},${-cy})`);
+      gLbl.selectAll("text.lbl").classed("big", (d) => d.properties.name === selected);
     }
-    camK = k;
-    gCam.transition().duration(1100).ease(d3.easeCubicInOut).attr("transform", `translate(${tx},${ty}) scale(${k})`);
-    gLbl.selectAll("text").transition().duration(1100).style("font-size", (d, i, n) => (n[i].classList.contains("star") ? 14 : 12) / k + "px")
-      .style("stroke-width", 3 / k + "px");
   }
 
   function paintMap() {
     if (!features.length || !pathGen) return;
     gMap.selectAll("g.cty").each(function (d) {
       const name = d.properties.name, r = rec(name), g = d3.select(this);
-      g.classed("dim", name !== selected && camFor === selected && !!camFor);
       g.select("path.top").attr("fill", fillFor(r));
       g.select("path.hatch").attr("opacity", r && !r.official && r.stations_counted ? 1 : 0);
       const k = mode + name, c = r ? r.stations_counted : 0;
@@ -122,12 +121,10 @@
       }
       prevCounted[k] = c;
     });
-    const f = features.find((x) => x.properties.name === selected);
-    gSel.select("path.selring").attr("d", f ? pathGen(f) : null).style("stroke-width", "3px");
     gLbl.selectAll("text.lbl").classed("onwhite", (d) => fillFor(rec(d.properties.name)).toLowerCase() === "#ffffff");
     gLbl.selectAll("text.star").text((d) => (sorted(rec(d.properties.name))[0] || {}).elected ? "★" : "");
-    moveCamera();
-    gMap.selectAll("g.cty").classed("dim", (d) => !!camFor && d.properties.name !== camFor);
+    popCounty();
+    gMap.selectAll("g.cty").classed("dim", (d) => d.properties.name !== selected);
   }
 
   function showTip(ev, name) {
@@ -311,7 +308,6 @@
   const apBtn = document.getElementById("apBtn");
   const apLabel = () => (apBtn.textContent = autoplay ? "❚❚ 暫停輪播" : "▶ 輪播");
   apBtn.addEventListener("click", () => { autoplay = !autoplay; pauseUntil = 0; apLabel(); renderAll(); });
-  setInterval(() => { if (!autoplay && data && camFor && Date.now() >= pauseUntil) paintMap(); }, 2000);   // 手動暫停 30 秒後鏡頭回全台
   apLabel();
 
   function select(name) {

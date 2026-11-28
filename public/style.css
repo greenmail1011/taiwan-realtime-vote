@@ -44,13 +44,14 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
 #map path.top { stroke: rgba(13,18,28,.7); stroke-width: .8; vector-effect: non-scaling-stroke; cursor: pointer; transition: fill .6s, opacity .6s; }
 #map path.top:hover { stroke: #ffd23f; stroke-width: 2; }
 #map g.cty { transition: opacity .8s; }
-#map g.cty.dim { opacity: .38; }
-#map .selring { fill: none; stroke: #ffd23f; vector-effect: non-scaling-stroke; animation: pulse 1.6s ease-in-out infinite; }
+#map g.cty.dim { opacity: .55; }
+#map .selring { stroke: #ffd23f; stroke-width: 3px; vector-effect: non-scaling-stroke; animation: pulse 1.6s ease-in-out infinite; transition: fill .6s; }
 @keyframes pulse { 0%,100% { stroke-opacity: 1; } 50% { stroke-opacity: .35; } }
 #map .comp { fill: none; stroke: #4a5670; stroke-width: 1; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
-#map .lbl { font-size: 12px; font-weight: 600; fill: #fff; pointer-events: none; text-anchor: middle;
-  paint-order: stroke; stroke: rgba(10,14,22,.85); stroke-width: 3px; }
-#map .lbl.onwhite { fill: #141a26; stroke: rgba(255,255,255,.9); }
+#map .lbl { font-size: 15px; font-weight: 800; fill: #fff; pointer-events: none; text-anchor: middle; letter-spacing: 1px;
+  paint-order: stroke; stroke: rgba(10,14,22,.9); stroke-width: 4px; stroke-linejoin: round; transition: font-size .4s; }
+#map .lbl.big { font-size: 22px; }
+#map .lbl.onwhite { fill: #141a26; stroke: rgba(255,255,255,.95); }
 #map .star { font-size: 14px; fill: #ffd23f; pointer-events: none; text-anchor: middle;
   paint-order: stroke; stroke: #141a26; stroke-width: 2.5px; }
 #map .flash { animation: flash .9s ease-out; }
