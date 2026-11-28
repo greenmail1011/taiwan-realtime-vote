@@ -342,7 +342,9 @@
 
   // ---------- 輪播：自動輪流顯示各縣市 ----------
   const ROTATE_MS = 6000;
-  let autoplay = true, rotIdx = -1, pauseUntil = 0;
+  // 輪播預設關閉（會讓畫面一直切換）；按「▶ 輪播」才開啟，並記住選擇
+  let autoplay = false, rotIdx = -1, pauseUntil = 0;
+  try { autoplay = localStorage.getItem("vote.autoplay") === "1"; } catch (e) {}
   function rotation() {
     if (!data) return [];
     const rest = Object.keys(data.counties).filter((n) => !SIX.includes(n));
@@ -353,13 +355,15 @@
     const list = rotation(); if (!list.length) return;
     rotIdx = (list.indexOf(selected) + 1) % list.length;
     selected = list[rotIdx];
-    renderAll();
-    const card = document.querySelector(`.row-c[data-n="${selected}"]`);
-    if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    renderAll();      // 輪播只換地圖與上方詳細資料，不再捲動右側清單
   }, ROTATE_MS);
   const apBtn = document.getElementById("apBtn");
   const apLabel = () => (apBtn.textContent = autoplay ? "❚❚ 暫停輪播" : "▶ 輪播");
-  apBtn.addEventListener("click", () => { autoplay = !autoplay; opened = null; pauseUntil = 0; apLabel(); renderAll(); });
+  apBtn.addEventListener("click", () => {
+    autoplay = !autoplay; opened = null; pauseUntil = 0;
+    try { localStorage.setItem("vote.autoplay", autoplay ? "1" : "0"); } catch (e) {}
+    apLabel(); renderAll();
+  });
   apLabel();
 
   // 點縣市：展開該縣市卡片的候選人得票數（再點一次卡片收合）；點地圖一律展開並捲到那張卡片
