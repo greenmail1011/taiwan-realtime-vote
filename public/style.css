@@ -166,3 +166,15 @@ footer { padding: 6px 20px 20px; font-size: 12px; color: var(--ink2); }
 .badge-s { font-size: 11px; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
 .badge-s.fast { background: #ffd23f; color: #141a26; }
 .badge-s.acc { background: #2ecc71; color: #0d1a12; }
+
+/* 點開縣市：候選人得票數 */
+.row-c.open { grid-column: 1 / -1; border-color: #ffd23f; }
+.row-c .cands { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 6px; }
+.row-c .cr { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 2px 8px; padding: 4px 0;
+  font-size: 13px; border-bottom: 1px dashed var(--line); }
+.row-c .cr .cn { font-weight: 600; }
+.row-c .cr .cp { grid-column: 2; grid-row: 2; font-size: 11px; color: var(--ink2); }
+.row-c .cr .won { grid-column: 3; grid-row: 2; font-size: 11px; text-align: right; }
+.row-c .cr .cv { grid-column: 3; grid-row: 1; text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+.row-c .cr .cs { grid-column: 4; grid-row: 1 / span 2; text-align: right; min-width: 4.5em; font-variant-numeric: tabular-nums; color: var(--ink2); }
+.row-c .cfoot { font-size: 11px; color: var(--ink2); margin-top: 6px; }

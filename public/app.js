@@ -25,6 +25,7 @@
   let mode = "best";
   let data = null;
   let selected = "臺北市";
+  let opened = null;             // 點開（展開候選人得票數）的縣市
   try { selected = localStorage.getItem("vote.sel") || selected; } catch (e) {}
   const prevCounted = {};
 
@@ -92,7 +93,7 @@
       g.append("path").attr("class", "top").attr("d", pathGen)
         .on("mousemove", (ev, d) => showTip(ev, d.properties.name))
         .on("mouseleave", () => (tip.hidden = true))
-        .on("click", (ev, d) => select(d.properties.name));
+        .on("click", (ev, d) => select(d.properties.name, true));
       g.append("path").attr("class", "hatch").attr("d", pathGen).attr("fill", "url(#hatch)").attr("pointer-events", "none");
       gSel.append("path").attr("class", "selring").attr("filter", "url(#glow)").attr("pointer-events", "none");
       gLbl.selectAll("text.lbl").data(features).join("text").attr("class", "lbl").attr("dy", "0.35em")
@@ -183,12 +184,17 @@
     if (!r) return `<div class="row-c" data-n="${name}"><div class="h"><span class="n">${name}</span><span class="p">無資料</span></div></div>`;
     const cs = sorted(r), t = total(r) || 1, lead = cs[0];
     const bar = cs.map((c) => `<span style="width:${(c.votes / t) * 100}%;background:${party(c.party).c}"></span>`).join("");
-    return `<div class="row-c ${name === selected ? "sel" : ""}" data-n="${name}">
+    const open = name === opened;
+    const list = open ? `<div class="cands">${[...r.candidates].sort((a, b) => b.votes - a.votes || a.no - b.no).map((c) => `
+        <div class="cr">${sw(c.party)}<span class="cn">${c.no}號 ${c.name}</span><span class="cp">${c.party}</span>
+          ${c.elected ? '<span class="won">★當選</span>' : ""}<span class="cv">${fmt(c.votes)} 票</span><span class="cs">${t > 1 ? shareTxt(r, c, 2) : "—"}</span></div>`).join("")}
+        <div class="cfoot">開票 ${fmt(r.stations_counted)} / ${fmt(r.stations_total)} 所・總票數 ${fmt(total(r))}・點一下收合</div></div>` : "";
+    return `<div class="row-c ${name === selected ? "sel" : ""} ${open ? "open" : ""}" data-n="${name}" aria-expanded="${open}">
       <div class="h"><span class="n">${name}</span><span class="p">開票 ${pct(prog(r))}</span></div>
       <div class="lead">${r.contested ? `<span class="sw" style="background:${CONTEST}"></span><span>拉鋸中</span>` : `${sw(lead.party)}<span>${lead.name}・${party(lead.party).s}</span>`}
         ${lead.elected ? '<span class="won">★當選</span>' : ""}<span class="v">${t > 1 ? shareTxt(r, lead) : "—"}</span></div>
       <div class="share">${t > 1 ? bar : ""}</div>
-      <div style="margin-top:5px">${srcTag(r)} <span class="p">${hm(r.data_time)}</span></div>
+      <div style="margin-top:5px">${srcTag(r)} <span class="p">${hm(r.data_time)}</span></div>${list}
     </div>`;
   }
 
@@ -343,7 +349,7 @@
     return [...SIX.filter((n) => data.counties[n]), ...rest];
   }
   setInterval(() => {
-    if (!autoplay || !data || Date.now() < pauseUntil) return;
+    if (!autoplay || !data || opened || Date.now() < pauseUntil) return;
     const list = rotation(); if (!list.length) return;
     rotIdx = (list.indexOf(selected) + 1) % list.length;
     selected = list[rotIdx];
@@ -353,14 +359,18 @@
   }, ROTATE_MS);
   const apBtn = document.getElementById("apBtn");
   const apLabel = () => (apBtn.textContent = autoplay ? "❚❚ 暫停輪播" : "▶ 輪播");
-  apBtn.addEventListener("click", () => { autoplay = !autoplay; pauseUntil = 0; apLabel(); renderAll(); });
+  apBtn.addEventListener("click", () => { autoplay = !autoplay; opened = null; pauseUntil = 0; apLabel(); renderAll(); });
   apLabel();
 
-  function select(name) {
+  // 點縣市：展開該縣市卡片的候選人得票數（再點一次卡片收合）；點地圖一律展開並捲到那張卡片
+  function select(name, fromMap) {
     selected = name;
-    pauseUntil = Date.now() + 30000;     // 手動點選後 30 秒內不輪播
+    opened = fromMap || opened !== name ? name : null;
+    pauseUntil = Date.now() + 30000;     // 手動點選後 30 秒內不輪播（展開期間也不輪播）
     try { localStorage.setItem("vote.sel", name); } catch (e) {}
     renderAll();
+    const card = document.querySelector(`.row-c[data-n="${name}"]`);
+    if (card && opened) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }
 
   document.querySelectorAll(".mode button").forEach((b) => b.addEventListener("click", () => {
