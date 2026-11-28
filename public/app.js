@@ -41,7 +41,7 @@
     return d3.interpolateRgb("#f1f3f6", col)(0.28 + 0.62 * prog(r));
   }
   const srcTag = (r) => r
-    ? `<span class="tag ${r.official ? "off" : "unoff"}">${r.official ? "官方" : "非官方"}・${r.source_label}</span>`
+    ? `<span class="tag ${r.official ? "off" : "unoff"}">${r.official ? "官方" : "非官方・僅供參考"}・${r.source_label}</span>`
     : `<span class="tag">無資料</span>`;
   const sw = (p) => `<span class="sw" style="background:${party(p).c}"></span>`;
   const hm = (iso) => (iso ? iso.slice(11, 16) : "—");
@@ -118,7 +118,7 @@
       sorted(r).slice(0, 3).forEach((c) => {
         h += `${sw(c.party)} ${c.name} ${fmt(c.votes)}（${pct(c.votes / t)}）${c.elected ? " ★當選" : ""}<br>`;
       });
-      h += `<span style="color:#9aa3b5">${r.official ? "官方" : "非官方"}・${r.source_label}・${hm(r.data_time)}</span>`;
+      h += `<span style="color:${r.official ? "#9aa3b5" : "#ffb38a"}">${r.official ? "官方" : "⚠ 非官方・僅供參考"}・${r.source_label}・${hm(r.data_time)}</span>`;
     }
     tip.innerHTML = h;
     tip.hidden = false;
@@ -212,6 +212,20 @@
       <div style="margin-top:6px;font-weight:600">${status}</div>`;
   }
 
+  function renderNotice() {
+    const el = document.getElementById("notice");
+    const unoff = Object.keys(data.counties).filter((n) => { const r = rec(n); return r && !r.official && r.stations_counted; });
+    const refUnoff = data.referendum && data.referendum[mode] && !data.referendum[mode].official && data.referendum[mode].stations_counted;
+    const mock = data.mock ? "<b>【假資料模擬】</b>" : "";
+    if (mode === "best" && (unoff.length || refUnoff)) {
+      el.className = "notice warn";
+      el.innerHTML = `${mock}⚠ <b>非官方・僅供參考</b>：目前有 <b>${unoff.length}</b> 個縣市${refUnoff ? "及公投" : ""}採用媒體數字（地圖斜線處），可能有灌票或誤植，與最終結果不同。當選以中選會標註為準，正式結果以中央選舉委員會公告為準。`;
+    } else {
+      el.className = "notice";
+      el.innerHTML = `${mock}本看板為非官方整理，僅供參考${mode === "official" ? "（目前只顯示中選會資料）" : ""}。正式結果以中央選舉委員會公告為準。`;
+    }
+  }
+
   function renderHeader() {
     document.getElementById("mockBadge").hidden = !data.mock;
     document.getElementById("clock").textContent = data.mock ? hm(data.sim_clock) + "（模擬）" : hm(data.generated_at);
@@ -237,7 +251,7 @@
   function renderAll() {
     if (!data) return;
     if (!data.counties[selected]) selected = Object.keys(data.counties)[0] || selected;
-    renderHeader(); paintMap(); renderDetail(); renderReferendum(); renderLists();
+    renderNotice(); renderHeader(); paintMap(); renderDetail(); renderReferendum(); renderLists();
   }
 
   function select(name) {

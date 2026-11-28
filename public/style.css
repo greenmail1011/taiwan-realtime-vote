@@ -22,6 +22,10 @@ body { margin: 0; background: var(--bg); color: var(--ink); font-size: 14px; }
   font: inherit; cursor: pointer; }
 .mode button.on { background: #fff; color: #141a26; font-weight: 600; }
 
+.notice { padding: 8px 20px; font-size: 13px; background: #fff4d6; color: #5c4200;
+  border-bottom: 1px solid #f0d58a; }
+.notice.warn { background: #ffe1d6; color: #6b1a00; border-bottom-color: #f2b199; }
+.notice b { font-weight: 700; }
 .national { padding: 10px 20px; background: var(--surface); border-bottom: 1px solid var(--line);
   display: grid; grid-template-columns: auto 1fr auto; gap: 16px; align-items: center; }
 .np-bar { height: 8px; background: var(--empty); border-radius: 4px; overflow: hidden; }
