@@ -104,7 +104,7 @@
     if (!features.length || !pathGen) return;
     gMap.selectAll("g.cty").each(function (d) {
       const name = d.properties.name, r = rec(name);
-      const h = heightFor(r), top = fillFor(r);
+      const h = heightFor(r) + (name === selected ? 10 : 0), top = fillFor(r);
       const side = d3.color(top).darker(top.toLowerCase() === "#ffffff" ? 0.9 : 1.1).formatHex();
       const g = d3.select(this);
       // 側面：同一個形狀往下疊幾層，做出厚度
@@ -122,7 +122,7 @@
       }
       prevCounted[k] = c;
     });
-    const lift = (d) => heightFor(rec(d.properties.name));
+    const lift = (d) => heightFor(rec(d.properties.name)) + (d.properties.name === selected ? 10 : 0);
     gLbl.selectAll("text.lbl").attr("transform", (d) => at(d, -lift(d)))
       .classed("onwhite", (d) => fillFor(rec(d.properties.name)).toLowerCase() === "#ffffff");
     gLbl.selectAll("text.star").attr("transform", (d) => at(d, -lift(d) - 14))
@@ -188,27 +188,44 @@
     document.querySelectorAll(".row-c").forEach((e) => e.addEventListener("click", () => select(e.dataset.n)));
   }
 
+  const lastVotes = {};          // 數字跳動用：記住上一次顯示的票數
+  let lastDetail = null;
   function renderDetail() {
     const box = document.getElementById("detail");
     const c = data.counties[selected];
     const r = rec(selected);
     if (!c || !r) { box.innerHTML = `<h3>${selected}</h3><div class="sub">尚無資料</div>`; return; }
     const t = total(r) || 1;
-    const cand = sorted(r).map((x) => `
+    const changed = lastDetail !== selected;
+    const cand = sorted(r).map((x) => {
+      const key = selected + "|" + x.no;
+      const from = changed ? 0 : (lastVotes[key] ?? x.votes);
+      lastVotes[key] = x.votes;
+      return `
       <div class="cand"><div class="nm">${sw(x.party)}${x.no}號 ${x.name}<span class="muted">${x.party}</span>
         ${x.elected ? '<span class="won">★當選</span>' : ""}</div>
-        <div class="vv">${fmt(x.votes)}　<b>${t > 1 ? pct(x.votes / t, 2) : "—"}</b></div>
-        <div class="bar"><div style="width:${(x.votes / t) * 100}%;background:${party(x.party).c}"></div></div></div>`).join("");
+        <div class="vv"><span class="num" data-from="${from}" data-to="${x.votes}">${fmt(from)}</span>　<b>${t > 1 ? pct(x.votes / t, 2) : "—"}</b></div>
+        <div class="bar"><div data-w="${(x.votes / t) * 100}" style="width:${changed ? 0 : (x.votes / t) * 100}%;background:${party(x.party).c}"></div></div></div>`;
+    }).join("");
     const rows = [...c.all].sort((a, b) => prog(b) - prog(a)).map((s) => {
       const l = sorted(s)[0];
       return `<tr class="${s.source === r.source ? "used" : ""}"><td>${s.source_label}${s.official ? "" : "（非官方）"}</td>
         <td>${pct(prog(s))}</td><td>${hm(s.data_time)}</td><td>${l && total(s) ? l.name : "—"}</td><td>${fmt(total(s))}</td></tr>`;
     }).join("");
-    box.innerHTML = `<h3>${selected}長</h3>
+    box.innerHTML = `<div class="${changed ? "slidein" : ""}"><h3>${selected}長 <span class="ap">${autoplay ? "輪播中" : ""}</span></h3>
       <div class="sub">開票 ${fmt(r.stations_counted)} / ${fmt(r.stations_total)} 所（${pct(prog(r))}）・${srcTag(r)}</div>
       ${cand}
       <table class="src"><thead><tr><th>來源比較</th><th>進度</th><th>資料時間</th><th>領先</th><th>總票數</th></tr></thead>
-      <tbody>${rows}</tbody></table>`;
+      <tbody>${rows}</tbody></table></div>`;
+    lastDetail = selected;
+    // 票數從舊值滾到新值、長條長出來
+    box.querySelectorAll(".num").forEach((el) => {
+      const a = +el.dataset.from, b = +el.dataset.to;
+      if (a === b) { el.textContent = fmt(b); return; }
+      d3.select(el).transition().duration(900).ease(d3.easeCubicOut)
+        .tween("text", () => { const i = d3.interpolateRound(a, b); return (tt) => { el.textContent = fmt(i(tt)); }; });
+    });
+    requestAnimationFrame(() => box.querySelectorAll(".bar div").forEach((el) => (el.style.width = el.dataset.w + "%")));
   }
 
   function renderReferendum() {
@@ -273,8 +290,31 @@
     renderNotice(); renderHeader(); paintMap(); renderDetail(); renderReferendum(); renderLists();
   }
 
+  // ---------- 輪播：自動輪流顯示各縣市 ----------
+  const ROTATE_MS = 6000;
+  let autoplay = true, rotIdx = -1, pauseUntil = 0;
+  function rotation() {
+    if (!data) return [];
+    const rest = Object.keys(data.counties).filter((n) => !SIX.includes(n));
+    return [...SIX.filter((n) => data.counties[n]), ...rest];
+  }
+  setInterval(() => {
+    if (!autoplay || !data || Date.now() < pauseUntil) return;
+    const list = rotation(); if (!list.length) return;
+    rotIdx = (list.indexOf(selected) + 1) % list.length;
+    selected = list[rotIdx];
+    renderAll();
+    const card = document.querySelector(`.row-c[data-n="${selected}"]`);
+    if (card) card.scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }, ROTATE_MS);
+  const apBtn = document.getElementById("apBtn");
+  const apLabel = () => (apBtn.textContent = autoplay ? "❚❚ 暫停輪播" : "▶ 輪播");
+  apBtn.addEventListener("click", () => { autoplay = !autoplay; pauseUntil = 0; apLabel(); renderAll(); });
+  apLabel();
+
   function select(name) {
     selected = name;
+    pauseUntil = Date.now() + 30000;     // 手動點選後 30 秒內不輪播
     try { localStorage.setItem("vote.sel", name); } catch (e) {}
     renderAll();
   }
