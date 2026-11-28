@@ -8,7 +8,8 @@
     "台灣民眾黨": { c: "#ffffff", s: "眾" },
     "無黨籍":     { c: "#e08a2e", s: "無" },
   };
-  const OTHER = { c: "#b06ad9", s: "他" };
+  const OTHER = { c: "#8a8f98", s: "他" };
+  const CONTEST = "#b07cd6";   // 拉鋸：各台領先者不同
   const EMPTY = "#3a4458";
   const party = (p) => PARTY[p] || OTHER;
   const norm = (n) => (n || "").replace(/台/g, "臺");
@@ -33,15 +34,28 @@
     const c = data && data.counties[name];
     return c ? c[mode] : null;
   };
+  // 得票率：交叉比對時顯示「最低～最高」範圍
+  const shareTxt = (r, c, d = 1) => {
+    const t = total(r);
+    if (!t) return "—";
+    if (r.estimate && c.share_min != null) {
+      const a = pct(c.share_min, d), b = pct(c.share_max, d);
+      return a === b ? a : `${a}～${b}`;
+    }
+    return pct(c.votes / t, d);
+  };
   function fillFor(r) {
     if (!r || !r.stations_counted || !total(r)) return EMPTY;
+    if (r.contested) return CONTEST;
     const lead = sorted(r)[0];
     const col = party(lead.party).c;
     if (lead.elected || prog(r) >= 1) return col;
     return d3.interpolateRgb("#4a5468", col)(0.55 + 0.45 * prog(r));
   }
   const srcTag = (r) => r
-    ? `<span class="tag ${r.official ? "off" : "unoff"}">${r.official ? "官方" : "非官方・僅供參考"}・${r.source_label}</span>`
+    ? (r.estimate
+      ? `<span class="tag unoff" title="${(r.sources || []).join("、")}">估計・非官方・${r.source_label}${r.sources && r.sources.length > 1 ? "（" + r.sources.length + "台）" : ""}</span>`
+      : `<span class="tag ${r.official ? "off" : "unoff"}">${r.official ? "官方" : "非官方・僅供參考"}・${r.source_label}</span>`)
     : `<span class="tag">無資料</span>`;
   const sw = (p) => `<span class="sw" style="background:${party(p).c}"></span>`;
   const hm = (iso) => (iso ? iso.slice(11, 16) : "—");
@@ -135,8 +149,9 @@
     else {
       const t = total(r) || 1;
       h += `開票 ${pct(prog(r))}（${fmt(r.stations_counted)}/${fmt(r.stations_total)} 所）<br>`;
+      if (r.contested) h += `<b style="color:#d9b8f0">拉鋸中：各台領先者不同</b><br>`;
       sorted(r).slice(0, 3).forEach((c) => {
-        h += `${sw(c.party)} ${c.name} ${fmt(c.votes)}（${pct(c.votes / t)}）${c.elected ? " ★當選" : ""}<br>`;
+        h += `${sw(c.party)} ${c.name} ${fmt(c.votes)}（${shareTxt(r, c)}）${c.elected ? " ★當選" : ""}<br>`;
       });
       h += `<span style="color:${r.official ? "#9aa3b5" : "#ffb38a"}">${r.official ? "官方" : "⚠ 非官方・僅供參考"}・${r.source_label}・${hm(r.data_time)}</span>`;
     }
@@ -154,7 +169,8 @@
     document.getElementById("legend").innerHTML =
       `<div class="row muted">顏色＝領先政黨・越飽滿開越多</div>${rows}
        <div class="row"><span class="sw lg" style="background:${EMPTY}"></span>尚未開票</div>
-       <div class="row"><span class="hatch"></span>斜線＝目前用非官方數字</div>
+       <div class="row"><span class="sw lg" style="background:${CONTEST}"></span>拉鋸（各台領先者不同）</div>
+       <div class="row"><span class="hatch"></span>斜線＝電視台估計（非官方）</div>
        <div class="row">★ 中選會已標註當選</div>`;
   }
   legend();
@@ -167,8 +183,8 @@
     const bar = cs.map((c) => `<span style="width:${(c.votes / t) * 100}%;background:${party(c.party).c}"></span>`).join("");
     return `<div class="row-c ${name === selected ? "sel" : ""}" data-n="${name}">
       <div class="h"><span class="n">${name}</span><span class="p">開票 ${pct(prog(r))}</span></div>
-      <div class="lead">${sw(lead.party)}<span>${lead.name}・${party(lead.party).s}</span>
-        ${lead.elected ? '<span class="won">★當選</span>' : ""}<span class="v">${t > 1 ? pct(lead.votes / t) : "—"}</span></div>
+      <div class="lead">${r.contested ? `<span class="sw" style="background:${CONTEST}"></span><span>拉鋸中</span>` : `${sw(lead.party)}<span>${lead.name}・${party(lead.party).s}</span>`}
+        ${lead.elected ? '<span class="won">★當選</span>' : ""}<span class="v">${t > 1 ? shareTxt(r, lead) : "—"}</span></div>
       <div class="share">${t > 1 ? bar : ""}</div>
       <div style="margin-top:5px">${srcTag(r)} <span class="p">${hm(r.data_time)}</span></div>
     </div>`;
@@ -202,7 +218,7 @@
       return `
       <div class="cand"><div class="nm">${sw(x.party)}${x.no}號 ${x.name}<span class="muted">${x.party}</span>
         ${x.elected ? '<span class="won">★當選</span>' : ""}</div>
-        <div class="vv"><span class="num" data-from="${from}" data-to="${x.votes}">${fmt(from)}</span>　<b>${t > 1 ? pct(x.votes / t, 2) : "—"}</b></div>
+        <div class="vv"><span class="num" data-from="${from}" data-to="${x.votes}">${fmt(from)}</span>　<b>${t > 1 ? shareTxt(r, x, 1) : "—"}</b></div>
         <div class="bar"><div data-w="${(x.votes / t) * 100}" style="width:${changed ? 0 : (x.votes / t) * 100}%;background:${party(x.party).c}"></div></div></div>`;
     }).join("");
     const rows = [...c.all].sort((a, b) => prog(b) - prog(a)).map((s) => {
@@ -212,6 +228,7 @@
     }).join("");
     box.innerHTML = `<div class="${changed ? "slidein" : ""}"><h3>${selected}長 <span class="ap">${autoplay ? "輪播中" : ""}</span></h3>
       <div class="sub">開票 ${fmt(r.stations_counted)} / ${fmt(r.stations_total)} 所（${pct(prog(r))}）・${srcTag(r)}</div>
+      ${r.estimate ? `<div class="estnote${r.contested ? " contest" : ""}">${r.contested ? "⚖ 拉鋸中：各電視台的領先者不同" : "電視台估計"}・票數為各台平均，得票率為各台最低～最高；中選會進度追上後自動改用官方數字</div>` : ""}
       ${cand}
       <table class="src"><thead><tr><th>來源比較</th><th>進度</th><th>資料時間</th><th>領先</th><th>總票數</th></tr></thead>
       <tbody>${rows}</tbody></table></div>`;
@@ -239,7 +256,7 @@
     box.innerHTML = `<div style="display:flex;justify-content:space-between"><b>${ref.title || "公投"}</b>
         <span class="p muted">開票 ${pct(p)}・${srcTag(ref)}</span></div>
       <div class="ref-bar">${v ? `<div class="a" style="width:${ref.agree / v * 100}%"></div><div class="d" style="width:${ref.disagree / v * 100}%"></div>` : ""}</div>
-      <div class="ref-legend"><span>同意 ${fmt(ref.agree)}${v ? "（" + pct(ref.agree / v) + "）" : ""}</span>
+      <div class="ref-legend"><span>同意 ${fmt(ref.agree)}${v ? "（" + (ref.estimate && ref.agree_share_min != null && pct(ref.agree_share_min) !== pct(ref.agree_share_max) ? pct(ref.agree_share_min) + "～" + pct(ref.agree_share_max) : pct(ref.agree / v)) + "）" : ""}</span>
         <span>不同意 ${fmt(ref.disagree)}${v ? "（" + pct(ref.disagree / v) + "）" : ""}</span></div>
       <div class="ref-bar" style="height:8px"><div class="a" style="width:${Math.min(1, ref.agree / th) * 100}%"></div></div>
       <div class="ref-legend"><span>同意票 / 門檻 ${fmt(th)}（選舉人四分之一）</span><span>${pct(ref.agree / th)}</span></div>
@@ -253,7 +270,7 @@
     const mock = data.mock ? "<b>【假資料模擬】</b>" : "";
     if (mode === "best" && (unoff.length || refUnoff)) {
       el.className = "notice warn";
-      el.innerHTML = `${mock}⚠ <b>非官方・僅供參考</b>：目前有 <b>${unoff.length}</b> 個縣市${refUnoff ? "及公投" : ""}採用媒體數字（地圖斜線處），可能有灌票或誤植，與最終結果不同。當選以中選會標註為準，正式結果以中央選舉委員會公告為準。`;
+      el.innerHTML = `${mock}⚠ <b>非官方・僅供參考</b>：目前有 <b>${unoff.length}</b> 個縣市${refUnoff ? "及公投" : ""}是電視台估計（地圖斜線處，顯示多台範圍、不取單一台），${(() => { const n = Object.keys(data.counties).filter((k) => (rec(k) || {}).contested).length; return n ? `其中 <b>${n}</b> 個縣市各台領先者不同（拉鋸）。` : ""; })()}數字可能與最終結果不同。當選以中選會標註為準，正式結果以中央選舉委員會公告為準。`;
     } else {
       el.className = "notice";
       el.innerHTML = `${mock}本看板為非官方整理，僅供參考${mode === "official" ? "（目前只顯示中選會資料）" : ""}。正式結果以中央選舉委員會公告為準。`;
@@ -272,14 +289,16 @@
     document.getElementById("natCount").textContent = `${fmt(n.stations_counted)} / ${fmt(n.stations_total)} 所`;
     document.getElementById("natBar").style.width = p * 100 + "%";
     // 政黨統計
-    const won = {}, lead = {};
+    const won = {}, lead = {}; let contest = 0;
     Object.keys(data.counties).forEach((name) => {
       const r = rec(name), l = sorted(r)[0];
       if (!l || !total(r)) return;
+      if (r.contested) { contest++; return; }
       (l.elected ? won : lead)[l.party] = ((l.elected ? won : lead)[l.party] || 0) + 1;
     });
     document.getElementById("tally").innerHTML = Object.keys(PARTY).map((pn) =>
-      `<span class="t">${sw(pn)}${party(pn).s} 當選 <b>${won[pn] || 0}</b>・領先 ${lead[pn] || 0}</span>`).join("");
+      `<span class="t">${sw(pn)}${party(pn).s} 當選 <b>${won[pn] || 0}</b>・領先 ${lead[pn] || 0}</span>`).join("") +
+      (contest ? `<span class="t"><span class="sw" style="background:${CONTEST}"></span>拉鋸 ${contest}</span>` : "");
     document.getElementById("sources").innerHTML = data.sources.map((s) =>
       `<span class="s ${s.error ? "err" : "ok"}" title="${s.error || ""}">${s.label}：${s.error ? "錯誤" : "正常"}・最後成功 ${hm(s.last_ok)}${s.last_ok ? s.last_ok.slice(16, 19) : ""}</span>`).join("");
   }

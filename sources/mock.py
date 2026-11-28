@@ -99,6 +99,8 @@ class MockSource:
         self.label = cfg.get("label", self.id)
         self.official = bool(cfg.get("official", False))
         self.variant = cfg.get("variant", "cec")
+        self.lean = cfg.get("lean")              # 電視台傾向：早期會偏向這個政黨
+        self.lag = float(cfg.get("lag", 0))      # 報票延遲（小時）
         self.world = world
 
     def _effective_hours(self, h):
@@ -106,6 +108,7 @@ class MockSource:
             h = h - 0.35 * math.exp(-h / 1.2)        # 前期落後約 20 分鐘
             step = 10 / 60                           # 每 10 分鐘更新
         elif self.variant == "tv":
+            h = h - self.lag * math.exp(-h / 1.5)
             step = 1 / 60                            # 幾乎即時
         else:
             h = h - 0.15 * math.exp(-h / 1.5)
@@ -127,10 +130,14 @@ class MockSource:
             p = w.progress(c, h)
             counted = round(p * c["stations"]) if p < 1 else c["stations"]
             shares = w.shares_at(c, p)
+            if self.variant == "tv" and self.lean:  # 早期偏向某黨，越開越收斂
+                shares = [x * (1 + 0.14 * (1 - p) ** 1.5 if c["candidates"][i]["party"] == self.lean else 1)
+                          for i, x in enumerate(shares)]
+                t = sum(shares); shares = [x / t for x in shares]
             inflate = 1.0
             if self.variant == "tv":
                 inflate = 1 + 0.35 * (1 - p) ** 2
-                counted = min(c["stations"], round(counted * (1 + 0.25 * (1 - p))))
+                counted = min(c["stations"], round(counted * (1 + 0.12 * (1 - p))))
             elif self.variant == "web":
                 inflate = 1 + 0.08 * (1 - p) ** 2
             votes = [round(c["valid"] * p * s * inflate) for s in shares]

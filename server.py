@@ -87,10 +87,59 @@ class Hub:
     # ---- 聚合 ----
     @staticmethod
     def pick_best(recs):
-        """進度最高者優先；進度相同時官方優先；再比資料時間。"""
+        """同一類來源中，進度最高者；進度相同比資料時間。"""
         if not recs:
             return None
-        return max(recs, key=lambda r: (round(progress(r), 6), r["official"], r.get("data_time") or ""))
+        return max(recs, key=lambda r: (round(progress(r), 6), r.get("data_time") or ""))
+
+    @staticmethod
+    def cross_check(recs):
+        """把多家電視台合成一筆「範圍」紀錄：票數取平均、得票率給最低～最高，
+        各台領先者不同就標記為拉鋸。不取任何一台的最大值，避免偏向報得最兇的那一台。"""
+        n = len(recs)
+        by_no = {}
+        for r in recs:
+            tot = sum(c["votes"] for c in r["candidates"]) or 1
+            for c in r["candidates"]:
+                d = by_no.setdefault(c["no"], dict(c, vs=[], ss=[]))
+                d["vs"].append(c["votes"]); d["ss"].append(c["votes"] / tot)
+        leaders = {max(r["candidates"], key=lambda c: c["votes"])["no"]
+                   for r in recs if any(c["votes"] for c in r["candidates"])}
+        cands = [{"no": d["no"], "name": d["name"], "party": d["party"], "elected": False,
+                  "votes": round(sum(d["vs"]) / n), "share_min": min(d["ss"]), "share_max": max(d["ss"])}
+                 for d in sorted(by_no.values(), key=lambda d: d["no"])]
+        base = recs[0]
+        return dict(base, source="cross", official=False, estimate=True,
+                    source_label="電視台交叉比對" if n > 1 else recs[0]["source_label"] + "（單一來源）",
+                    sources=[r["source_label"] for r in recs], contested=len(leaders) > 1,
+                    stations_counted=round(sum(r["stations_counted"] for r in recs) / n),
+                    data_time=max(r.get("data_time") or "" for r in recs), candidates=cands)
+
+    def choose(self, recs, cross_fn):
+        """中選會優先；中選會進度還不到電視台的九成時，改顯示電視台交叉比對的範圍。"""
+        ratio = float(self.cfg.get("switch_to_official_ratio", 0.9))
+        off = self.pick_best([r for r in recs if r["official"]])
+        tv = [r for r in recs if not r["official"]]
+        if not tv:
+            return off
+        tv_prog = max(progress(r) for r in tv)
+        if off and (progress(off) >= ratio * tv_prog or progress(off) >= 0.999):
+            return off
+        if tv_prog == 0:
+            return off
+        return cross_fn(tv)
+
+    @staticmethod
+    def cross_ref(recs):
+        n = len(recs)
+        tot = [(r["agree"] + r["disagree"]) or 1 for r in recs]
+        return dict(recs[0], source="cross", official=False, estimate=True,
+                    source_label="電視台交叉比對" if n > 1 else recs[0]["source_label"] + "（單一來源）",
+                    agree=round(sum(r["agree"] for r in recs) / n), disagree=round(sum(r["disagree"] for r in recs) / n),
+                    agree_share_min=min(r["agree"] / t for r, t in zip(recs, tot)),
+                    agree_share_max=max(r["agree"] / t for r, t in zip(recs, tot)),
+                    stations_counted=round(sum(r["stations_counted"] for r in recs) / n),
+                    data_time=max(r.get("data_time") or "" for r in recs))
 
     def snapshot(self):
         with self.lock:
@@ -114,7 +163,7 @@ class Hub:
         tot = {"best": [0, 0], "official": [0, 0]}
         for name, recs in by_county.items():
             off = [r for r in recs if r["official"]]
-            best = self.pick_best(recs)
+            best = self.choose(recs, self.cross_check)
             official = self.pick_best(off)
             counties[name] = {"best": best, "official": official, "all": recs}
             for k, r in (("best", best), ("official", official)):
@@ -123,7 +172,7 @@ class Hub:
                     tot[k][1] += r["stations_total"]
         ref = None
         if refs:
-            ref = {"best": self.pick_best(refs),
+            ref = {"best": self.choose(refs, self.cross_ref),
                    "official": self.pick_best([r for r in refs if r["official"]]),
                    "all": refs}
         return {
