@@ -63,6 +63,7 @@ class Hub:
             self.sources.append(src)
             src.is_mock = kind == "mock"
             self.state[src.id] = {"id": src.id, "label": src.label, "official": src.official, "is_mock": src.is_mock,
+                                  "lean": s.get("lean"),
                                   "last_ok": None, "last_try": None, "error": None, "payload": None}
 
     # ---- 輪詢 ----
@@ -119,11 +120,45 @@ class Hub:
                     stations_counted=round(sum(r["stations_counted"] for r in recs) / n),
                     data_time=max(r.get("data_time") or "" for r in recs), candidates=cands)
 
+    @staticmethod
+    def source_stats(by_county, states):
+        """評比每家非官方來源：
+        速度＝開票進度平均領先中選會幾個百分點；
+        準確＝中選會開到三成以上的縣市，各候選人得票率與中選會的平均差距，以及領先者是否相同。"""
+        out = []
+        for st in states:
+            if st["official"] or not st.get("payload"):
+                continue
+            leads, diffs, agree, n_acc = [], [], 0, 0
+            for recs in by_county.values():
+                mine = next((r for r in recs if r["source"] == st["id"]), None)
+                off = [r for r in recs if r["official"]]
+                if not mine or not off:
+                    continue
+                cec = max(off, key=progress)
+                leads.append(progress(mine) - progress(cec))
+                if progress(cec) >= 0.3:
+                    tm = sum(c["votes"] for c in mine["candidates"]) or 1
+                    tc = sum(c["votes"] for c in cec["candidates"]) or 1
+                    sc = {c["no"]: c["votes"] / tc for c in cec["candidates"]}
+                    d = [abs(c["votes"] / tm - sc.get(c["no"], 0)) for c in mine["candidates"]]
+                    diffs.append(sum(d) / len(d))
+                    lm = max(mine["candidates"], key=lambda c: c["votes"])["no"]
+                    lc = max(cec["candidates"], key=lambda c: c["votes"])["no"]
+                    agree += lm == lc
+                    n_acc += 1
+            out.append({"id": st["id"], "label": st["label"], "lean": st.get("lean"),
+                        "counties": len(leads),
+                        "lead_pp": round(100 * sum(leads) / len(leads), 1) if leads else None,
+                        "diff_pp": round(100 * sum(diffs) / len(diffs), 2) if diffs else None,
+                        "agree": f"{agree}/{n_acc}" if n_acc else None})
+        return out
+
     def choose(self, recs, cross_fn):
         """中選會優先；中選會進度還不到電視台的九成時，改顯示電視台交叉比對的範圍。"""
         ratio = float(self.cfg.get("switch_to_official_ratio", 0.9))
         off = self.pick_best([r for r in recs if r["official"]])
-        tv = [r for r in recs if not r["official"]]
+        tv = [r for r in recs if not r["official"] and r.get("stations_counted")]   # 還沒開票的台不列入範圍
         if not tv:
             return off
         tv_prog = max(progress(r) for r in tv)
@@ -195,6 +230,7 @@ class Hub:
             "sources": [{k: s[k] for k in ("id", "label", "official", "last_ok", "last_try", "error")}
                         for s in states],
             "national": {k: {"stations_counted": v[0], "stations_total": v[1]} for k, v in tot.items()},
+            "source_stats": self.source_stats(by_county, states),
             "counties": counties,
             "referendum": ref,
         }

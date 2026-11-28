@@ -150,12 +150,19 @@ footer { padding: 6px 20px 20px; font-size: 12px; color: var(--ink2); }
 .livebanner[hidden] { display: none; }
 
 /* 開票倒數 */
-.countdown { display: flex; align-items: baseline; gap: 8px; padding: 4px 14px; border: 1px solid #3a4560; border-radius: 8px; background: #1a2232; }
-.countdown .cd-label { font-size: 13px; color: #9aa3b5; }
-.countdown .cd-time { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: 1px; color: #ffd23f; }
+.countdown { display: flex; align-items: center; gap: 14px; padding: 6px 22px; border: 2px solid #ffd23f; border-radius: 12px; background: #1a2232; }
+.countdown .cd-label { font-size: 20px; font-weight: 700; color: #ffe9a8; }
+.countdown .cd-time { font-size: 46px; line-height: 1.05; font-weight: 900; font-variant-numeric: tabular-nums; letter-spacing: 2px; color: #ffd23f;
+  text-shadow: 0 0 18px rgba(255,210,63,.35); }
 .countdown.soon { border-color: #e0303f; animation: soonpulse 1s infinite; }
 .countdown.soon .cd-time { color: #ff6b6b; }
 .countdown.open { border-color: #2ecc71; }
 .countdown.open .cd-time { color: #5dff9e; }
 @keyframes soonpulse { 50% { box-shadow: 0 0 0 4px rgba(224,48,63,.35); } }
 .mockbanner em { font-style: normal; font-variant-numeric: tabular-nums; color: #fff; font-weight: 800; }
+
+.stats { max-width: 900px; }
+.stats-t td, .stats-t th { padding: 6px 8px; font-size: 13px; }
+.badge-s { font-size: 11px; padding: 1px 6px; border-radius: 3px; font-weight: 700; }
+.badge-s.fast { background: #ffd23f; color: #141a26; }
+.badge-s.acc { background: #2ecc71; color: #0d1a12; }

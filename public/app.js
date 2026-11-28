@@ -301,8 +301,29 @@
     document.getElementById("tally").innerHTML = Object.keys(PARTY).map((pn) =>
       `<span class="t">${sw(pn)}${party(pn).s} 當選 <b>${won[pn] || 0}</b>・領先 ${lead[pn] || 0}</span>`).join("") +
       (contest ? `<span class="t"><span class="sw" style="background:${CONTEST}"></span>拉鋸 ${contest}</span>` : "");
+    renderStats();
     document.getElementById("sources").innerHTML = (data.sources || []).map((s) =>
       `<span class="s ${s.error ? "err" : "ok"}" title="${s.error || ""}">${s.label}：${s.error ? "錯誤" : "正常"}・最後成功 ${hm(s.last_ok)}${s.last_ok ? s.last_ok.slice(16, 19) : ""}</span>`).join("");
+  }
+
+  // 來源速度與準確度評比
+  function renderStats() {
+    const el = document.getElementById("stats");
+    const st = (data.source_stats || []).filter((x) => x.lead_pp != null);
+    if (!st.length) { el.innerHTML = ""; return; }
+    const fast = [...st].sort((a, b) => b.lead_pp - a.lead_pp)[0];
+    const acc = st.filter((x) => x.diff_pp != null).sort((a, b) => a.diff_pp - b.diff_pp)[0];
+    const lean = (l) => (l ? `${sw(l)}${party(l).s === "國" ? "偏藍" : party(l).s === "民" ? "偏綠" : "偏" + party(l).s}` : "—");
+    const rows = st.map((x) => `<tr>
+      <td>${x.label}${x === fast ? ' <span class="badge-s fast">最快</span>' : ""}${acc && x === acc ? ' <span class="badge-s acc">最準</span>' : ""}</td>
+      <td>${lean(x.lean)}</td>
+      <td>${x.lead_pp > 0 ? "+" : ""}${x.lead_pp} 個百分點</td>
+      <td>${x.diff_pp == null ? "中選會開到 30% 後計算" : x.diff_pp + " 個百分點"}</td>
+      <td>${x.agree || "—"}</td></tr>`).join("");
+    el.innerHTML = `<h2 class="sh">來源速度與準確度（以中選會為基準）</h2>
+      <table class="src stats-t"><thead><tr><th>來源</th><th>傾向</th><th>進度領先中選會</th><th>得票率平均誤差</th><th>領先者與中選會相同</th></tr></thead>
+      <tbody>${rows}</tbody></table>
+      <p class="muted" style="margin:4px 0 10px">速度＝各縣市開票進度平均比中選會多幾個百分點；準確＝中選會開到三成以上的縣市，各候選人得票率與中選會的平均差距（越小越準）。</p>`;
   }
 
   function renderAll() {
