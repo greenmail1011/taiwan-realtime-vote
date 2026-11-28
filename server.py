@@ -13,6 +13,7 @@ import os
 import sys
 import threading
 import time
+import urllib.request
 from datetime import datetime, timezone, timedelta
 from http.server import ThreadingHTTPServer, SimpleHTTPRequestHandler
 
@@ -137,6 +138,56 @@ class Hub:
         }
 
 
+class Publisher:
+    """把快照推到 Firebase Realtime Database，雲端網頁用即時推播接收。
+
+    secrets.json（不會進 git）：
+      {"firebase_db_url": "https://xxx.firebasedatabase.app", "firebase_secret": "資料庫密鑰"}
+    """
+
+    def __init__(self, hub, cfg):
+        self.hub = hub
+        pc = cfg.get("publish", {})
+        self.every = float(pc.get("every_seconds", 5))
+        self.path = pc.get("path", "vote2026/latest").strip("/")
+        sec_file = os.path.join(ROOT, "secrets.json")
+        sec = json.load(open(sec_file, encoding="utf-8")) if os.path.exists(sec_file) else {}
+        self.url = (os.environ.get("FIREBASE_DB_URL") or sec.get("firebase_db_url") or "").rstrip("/")
+        self.secret = os.environ.get("FIREBASE_SECRET") or sec.get("firebase_secret") or ""
+        self.enabled = bool(pc.get("enabled", True) and self.url and self.secret)
+        self.status = {"enabled": self.enabled, "last_ok": None, "error": None}
+        self._last_body = None
+        self._last_push = 0
+
+    def push_once(self):
+        snap = self.hub.snapshot()
+        key = json.dumps({k: v for k, v in snap.items() if k != "generated_at"}, ensure_ascii=False, sort_keys=True)
+        if key == self._last_body and time.time() - self._last_push < 30:
+            return False   # 沒變就不推，但每 30 秒至少推一次當心跳
+        body = json.dumps(snap, ensure_ascii=False).encode("utf-8")
+        req = urllib.request.Request(f"{self.url}/{self.path}.json?auth={self.secret}", data=body, method="PUT",
+                                     headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(req, timeout=15) as r:
+            r.read()
+        self._last_body, self._last_push = key, time.time()
+        return True
+
+    def run(self):
+        while True:
+            try:
+                if self.push_once():
+                    self.status.update(last_ok=now_iso(), error=None)
+            except Exception as e:
+                msg = str(e).replace(self.secret, "***") if self.secret else str(e)
+                self.status["error"] = f"{type(e).__name__}: {msg}"
+                print("上傳 Firebase 失敗：", self.status["error"], flush=True)
+            time.sleep(self.every)
+
+    def start(self):
+        if self.enabled:
+            threading.Thread(target=self.run, daemon=True).start()
+
+
 def make_handler(hub):
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *a, **kw):
@@ -173,6 +224,12 @@ def main():
         time.sleep(2)
         print(json.dumps(hub.snapshot(), ensure_ascii=False, indent=1)[:3000])
         return
+    pub = Publisher(hub, cfg)
+    pub.start()
+    if pub.enabled:
+        print(f"上傳 Firebase：{pub.url}/{pub.path}（每 {pub.every:g} 秒，有變動才送）")
+    else:
+        print("未設定 secrets.json，只在本機顯示，不上傳雲端")
     port = args.port or cfg.get("port", 8000)
     srv = ThreadingHTTPServer(("0.0.0.0", port), make_handler(hub))
     print(f"開票看板：http://localhost:{port}   （Ctrl+C 結束）")

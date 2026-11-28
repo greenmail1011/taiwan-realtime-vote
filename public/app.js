@@ -268,15 +268,53 @@
     renderAll();
   }));
 
-  async function poll() {
+  // ---------- 資料接收 ----------
+  const CFG = window.VOTE_CONFIG || {};
+  const FB = (CFG.firebaseDbUrl || "").replace(/\/$/, "");
+  const FB_URL = FB ? `${FB}/${(CFG.path || "vote2026/latest").replace(/^\/|\/$/g, "")}.json` : null;
+  let lastData = Date.now();
+
+  function accept(d) {
+    if (!d || !d.counties) return;
+    data = d; lastData = Date.now(); renderAll();
+  }
+  function setAt(obj, path, val) {   // Firebase patch/put 子路徑
+    const ks = path.split("/").filter(Boolean);
+    if (!ks.length) return val;
+    let o = obj; ks.slice(0, -1).forEach((k) => { o = o[k] = o[k] || {}; });
+    o[ks[ks.length - 1]] = val; return obj;
+  }
+
+  async function poll(url) {
     try {
-      const r = await fetch("data/latest.json?t=" + Date.now(), { cache: "no-store" });
-      data = await r.json();
-      renderAll();
+      const r = await fetch(url + (url.includes("?") ? "&" : "?") + "t=" + Date.now(), { cache: "no-store" });
+      accept(await r.json());
     } catch (e) {
       document.getElementById("updated").textContent = "連線失敗，重試中…";
     }
-    setTimeout(poll, POLL_MS);
+    setTimeout(() => poll(url), POLL_MS);
   }
-  poll();
+
+  function stream() {
+    const es = new EventSource(FB_URL);
+    const on = (ev) => {
+      const m = JSON.parse(ev.data);
+      if (ev.type === "put") accept(m.path === "/" ? m.data : setAt(JSON.parse(JSON.stringify(data || {})), m.path, m.data));
+      else Object.entries(m.data || {}).forEach(([k, v]) => accept(setAt(JSON.parse(JSON.stringify(data || {})), m.path + "/" + k, v)));
+    };
+    es.addEventListener("put", on);
+    es.addEventListener("patch", on);
+    let fails = 0;
+    es.onerror = () => { if (++fails > 3) { es.close(); poll(FB_URL); } };   // 推播不行就改輪詢
+  }
+
+  // 資料太久沒更新就警告
+  setInterval(() => {
+    if (!data) return;
+    const age = (Date.now() - Date.parse(data.generated_at)) / 1000;
+    const el = document.getElementById("updated");
+    if (age > 90) el.innerHTML = `<span style="color:#ffb38a">${data.generated_at.slice(11, 19)}（已 ${Math.round(age / 60)} 分鐘未更新）</span>`;
+  }, 5000);
+
+  if (FB_URL) stream(); else poll("data/latest.json");
 })();
