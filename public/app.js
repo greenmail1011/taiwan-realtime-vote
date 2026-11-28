@@ -13,9 +13,10 @@
   const EMPTY = "#3a4458";
   const party = (p) => PARTY[p] || OTHER;
   const norm = (n) => (n || "").replace(/台/g, "臺");
-  const short = (n) => n.replace(/[市縣]$/, "");
+  // 同名的縣和市（新竹、嘉義）保留全名，其他去掉「市／縣」
+  const short = (n) => (/^(新竹|嘉義)/.test(n) ? n : n.replace(/[市縣]$/, ""));
   // 小縣市標籤位移，避免重疊（以像素計）
-  const NUDGE = { "新北市": [20, 26], "臺北市": [-4, -2], "嘉義市": [-16, -4], "嘉義縣": [14, 10], "新竹市": [-14, 0], "基隆市": [10, -6] };
+  const NUDGE = { "新北市": [20, 26], "臺北市": [-4, -2], "嘉義市": [-30, -6], "嘉義縣": [26, 14], "新竹市": [-30, -2], "新竹縣": [10, 6], "基隆市": [10, -6] };
   const at = (d, dy = 0) => { const [x, y] = pathGen.centroid(d); const n = NUDGE[d.properties.name] || [0, 0]; return `translate(${x + n[0]},${y + n[1] + dy})`; };
   const fmt = d3.format(",");
   const pct = (x, d = 1) => (x * 100).toFixed(d) + "%";
