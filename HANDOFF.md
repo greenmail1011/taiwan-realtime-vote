@@ -1,4 +1,4 @@
-# 交接：台灣最即時開票系統（2026-11-28 12:30 更新）
+# 交接：台灣最即時開票系統（2026-11-28 13:15 更新）
 
 ## 現況（已完成、已上線）
 - 公開網址：https://greenmail1011.github.io/taiwan-realtime-vote/
@@ -11,11 +11,12 @@
   - 8000 被佔用會自動換 8001…；有密鑰時每 5 秒（有變動才送）PUT 到 `vote2026/latest`
 
 ## 架構
-- `server.py`：多來源輪詢 → 每縣市取「開票進度最高」的來源（同進度官方優先）→ 快照 → 本機 `/data/latest.json` ＋ 上傳 Firebase
-- `sources/mock.py`：假資料（中選會慢但準、電視台快但灌票且不含離島、網路媒體只做六都），啟動後約 8 分鐘從 16:00 開到 23:30
+- `server.py`：多來源輪詢 → 每縣市挑選（`choose`）：中選會優先；中選會進度 < 電視台的 90%（`switch_to_official_ratio`）時，改顯示電視台「交叉比對」（`cross_check`：票數取各台平均、得票率給最低～最高、各台領先者不同標 `contested` 拉鋸）。**不可取各台最大值**（會放大偏差）。→ 快照 → 本機 `/data/latest.json` ＋ 上傳 Firebase
+- `go_live_at`（config，16:00）：到時間自動停用所有 mock 來源，快照帶 `live: true`；沒有真實資料時網頁顯示綠色「開票中，等待中選會資料」
+- `sources/mock.py`：假資料（中選會慢但準；電視台A偏藍、B偏綠，快但灌票、不含離島；`lean` 參數控制偏向），啟動後約 8 分鐘從 16:00 開到 23:30
 - `sources/cec.py`：`CecSource`（parse() 待寫）、`JsonUrlSource`（讀標準格式 JSON）
 - `config.json`：啟用來源、poll 秒數、publish 設定
-- 前端 `public/`：深色主題、**立體地圖**（CSS rotateX 傾斜＋SVG <use> 疊層做厚度；高度＝開票進度，顏色＝領先政黨：國民黨藍 #2b5fd9、民進黨綠 #1fa34a、民眾黨白 #ffffff、無黨籍橘 #e08a2e）、D3 地圖（taiwan-atlas counties-mercator，台→臺正規化）、Firebase EventSource 即時推播（失敗改輪詢）、「最快／只看官方」切換、頂部「非官方・僅供參考」橫幅、斜線＝非官方來源、★只認官方當選、公投第22案（門檻＝選舉人 1/4）、來源比較表；index.html 的 `?v=` 版本號避免快取
+- 前端 `public/`：深色主題、平面地圖（使用者不要立體）、政黨色：國民黨藍 #2b5fd9、民進黨綠 #1fa34a、民眾黨白 #ffffff、無黨籍橘 #e08a2e、拉鋸紫 #b07cd6；輪播每 6 秒換縣市（選到的縣市原地彈起放大＋金框閃動、其他變暗、票數滾動），點選暫停 30 秒；縣市名 15px 粗體；模擬資料時頂部紅色大橫幅＋地圖浮水印；D3 地圖（taiwan-atlas counties-mercator，台→臺正規化）、Firebase EventSource 即時推播（失敗改輪詢）、「最快／只看官方」切換、頂部「非官方・僅供參考」橫幅、斜線＝非官方來源、★只認官方當選、公投第22案（門檻＝選舉人 1/4）、來源比較表；index.html 的 `?v=` 版本號避免快取
 - 標準格式（每縣市）：county, stations_counted, stations_total, electors, data_time, candidates[{no,name,party,votes,elected}]
 
 ## 中選會網站調查（12:25）
@@ -26,7 +27,7 @@
 ## 下一步（尚未做）
 1. 16:00 前後在 vote.cec.gov.tw/2026-local 點縣市長結果，用 Network 找出票數 JSON（可能是 *_PS.json），確認格式與更新頻率
 2. 寫 `CecSource.parse()`，config.json 啟用 cec、關掉 mock_*；poll 30–60 秒
-3. 視時間接 1～2 家媒體來源（各寫 adapter）
+3. 電視台來源：建議只接 TVBS（偏藍）＋民視（偏綠）做交叉比對；公視／華視＝中選會數字不必接；ETtoday 2024 有多台＋中選會彙整頁，可查今年是否有（config 的 source 加 `lean`）
 4. 16:00 前用真實的 0 票資料確認候選人名單與縣市對應
 5. 今晚 Mac 不能睡眠、不能斷網
 
