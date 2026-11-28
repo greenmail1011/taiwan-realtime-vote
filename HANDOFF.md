@@ -1,4 +1,4 @@
-# 交接：台灣最即時開票系統（2026-11-28 13:20 更新）
+# 交接：台灣最即時開票系統（2026-11-28 16:30 更新）
 
 ## 現況（已完成、已上線）
 - 公開網址：https://greenmail1011.github.io/taiwan-realtime-vote/
@@ -21,17 +21,25 @@
 - 電視台建議：TVBS（偏藍）＋三立（偏綠）＝歷屆最快的兩台（民視歷屆初期慢）
 - 標準格式（每縣市）：county, stations_counted, stations_total, electors, data_time, candidates[{no,name,party,votes,elected}]
 
-## 中選會網站調查（12:25）
-- www.cec.gov.tw → 轉址 https://vote.cec.gov.tw/home/zh-TW/ → 地方選舉 https://vote.cec.gov.tw/2026-local/zh-TW/indexP.html（公投 /2026-ref/）
-- 開票前只有「候選人簡歷」選單；已看到的資料檔只有 `/2026-local/assets/def/tree-compiled.2026-local.min.json`（選單樹），前端程式 `/2026-local/assets/index_pc2.js` 裡有 `_PS.json` 字樣
-- 票數資料檔要等 16:00 開票後頁面出現結果時，才能從 Network 看到實際網址
+## 中選會網站調查（16:20 開票後確認，已接上）
+- 不是 JSON API：每個查詢頁是一個 **HTML 片段檔**，前端用 AJAX 塞進 indexP.html；伺服器 **每分鐘更新**（頁尾「資料更新時間: 11/28 16:16 (每分鐘更新)」，有 ETag／Last-Modified）。交接時猜的 `_PS.json` 沒用到
+- 縣市長「候選人得票數」（每縣市一檔，共 22 檔）：`https://vote.cec.gov.tw/2026-local/zh-TW/TC/{縣市代碼}000000000000.html`
+  - 縣市代碼（選單樹 `/2026-local/assets/def/tree-compiled.2026-local.min.json` 的 `_AREAROOT` → `serial.c`）：臺北市 63000、新北市 65000、桃園市 68000、臺中市 66000、臺南市 67000、高雄市 64000、新竹縣 10004、苗栗縣 10005、彰化縣 10007、南投縣 10008、雲林縣 10009、嘉義縣 10010、屏東縣 10013、宜蘭縣 10002、花蓮縣 10015、臺東縣 10014、澎湖縣 10016、金門縣 09020、連江縣 09007、基隆市 10017、新竹市 10018、嘉義市 10020
+  - 內容：標題 `<b>臺北市 直轄市長選舉 候選人得票數</b>`、`已送投票所數/總投票所數: 0/1790`、`table.tablesaw`（號次／姓名／性別／得票數／得票率%／推薦之政黨）、頁尾資料更新時間（只有月/日 時:分）
+  - 政黨寫「無黨籍及未經政黨推薦」→ 程式轉成「無黨籍」
+  - 當選標記：CSS 有 `.electmark`（標楷體），開票完才會出現，**實際樣子還沒看過**；程式把列裡有 .electmark 文字、當選圖示、或「當選」欄有值都當作當選。開完票請確認星號有出現
+  - 這頁沒有選舉人數 → 縣市的 electors 給 None（看板只有公投門檻用到）。選舉概況頁 `SC/{代碼}000000000000.html` 的選舉人數是「已完成投票所累計」，沒採用
+- 公投第22案（全國）：`https://vote.cec.gov.tw/2026-ref/zh-TW/F1/00000000000000000.html`：已送投票所數/總投票所數（0/18248）、同意票數、不同意票數、有效／無效／投票數、投票權人總數（20,003,835）
+- 其他：直轄市議員 T1、候選人簡歷 CC、選舉概況 SC、政黨得票 PC（同一套代碼規則）；舊年度目錄（/2022-local 等）都是 403
+- `sources/cec.py`：`CecSource.fetch()` 逐一抓 22 縣市＋公投（間隔 `request_gap_seconds` 0.4 秒、條件式請求、單一縣市失敗沿用上次結果），`parse(raw)` 只做 HTML→標準格式，`raw = {"year", "counties": {代碼: html}, "referendum": html}`；只用標準函式庫
+- 16:24 驗證：Mac 上 server.py 跑新程式，Firebase 快照 live=true、mock=false、22 縣市、中選會來源無錯誤，候選人／政黨與中選會網站一致（當時全部 0 票）。還沒有用「有票數」的資料驗證過
 
-## 下一步（尚未做）
-1. 16:00 前後在 vote.cec.gov.tw/2026-local 點縣市長結果，用 Network 找出票數 JSON（可能是 *_PS.json），確認格式與更新頻率
-2. 寫 `CecSource.parse()`，config.json 啟用 cec、關掉 mock_*；poll 30–60 秒
-3. 電視台來源：建議只接 TVBS（偏藍）＋三立（偏綠）做交叉比對；公視／華視＝中選會數字不必接；ETtoday 2024 有多台＋中選會彙整頁，可查今年是否有（config 的 source 加 `lean`）
-4. 16:00 前用真實的 0 票資料確認候選人名單與縣市對應
-5. 今晚 Mac 不能睡眠、不能斷網
+## 下一步
+1. 開始有票數後，看一下看板數字是否跟中選會網站一致（尤其 data_time、投開票所數）
+2. 開票完成後確認當選星號；如果沒出現，到 TC 頁看當選標記的實際 HTML，修 `parse_county_page()` 的當選判斷
+3. Mac 資料夾的 server.py 比 GitHub 舊一版（GitHub 13:20 版的 cross_check 會排除還沒開票的電視台）；目前沒接電視台所以不影響，之後接電視台前先把 GitHub 版覆蓋回 Mac
+4. 電視台來源：建議只接 TVBS（偏藍）＋三立（偏綠）做交叉比對；公視／華視＝中選會數字不必接（config 的 source 加 `lean`）
+5. 今晚 Mac 不能睡眠、不能斷網（用 caffeinate 執行）
 
 ## 注意
 - 我的雲端環境與 Mac 上的 device_bash VM 都連不到 cec.gov.tw，抓資料只能在 Mac 原生終端機跑

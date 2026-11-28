@@ -9,6 +9,9 @@
     {"id": "mock_cec", "type": "mock", "variant": "cec", "label": "中選會（模擬）", "official": true,  "enabled": true},
     {"id": "mock_tv_b", "type": "mock", "variant": "tv", "lean": "中國國民黨", "lag": 0, "label": "電視台A（模擬・偏藍）", "official": false, "enabled": true},
     {"id": "mock_tv_g", "type": "mock", "variant": "tv", "lean": "民主進步黨", "lag": 0.08, "label": "電視台B（模擬・偏綠）", "official": false, "enabled": true},
-    {"id": "cec", "type": "cec", "label": "中選會", "official": true, "enabled": false, "url": ""}
+    {"id": "cec", "type": "cec", "label": "中選會", "official": true, "enabled": true, "poll_seconds": 30,
+     "url": "https://vote.cec.gov.tw/2026-local/zh-TW/TC/{code}000000000000.html",
+     "ref_url": "https://vote.cec.gov.tw/2026-ref/zh-TW/F1/00000000000000000.html",
+     "request_gap_seconds": 0.4}
   ]
 }
